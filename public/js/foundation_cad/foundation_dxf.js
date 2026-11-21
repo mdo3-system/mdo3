@@ -442,11 +442,11 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     const stSlopeEndXL = stSlopeStartXL - dyRebar * (dxHaunch / (deltaH || 1));
 
     const isTopParallel = !isDoubleStem && b.topSpec && b.topSpec.includes('並列');
-    const useTwoLegStirrup = isDoubleStem || (isTopParallel && isFG1Family);
-    const showStirrup = useTwoLegStirrup || !isTopParallel;
+    const isDiagonalOnly = !isDoubleStem && isFG1Family && (isTopParallel || !isMatchStem);
+    const showStirrup = isDoubleStem || isDiagonalOnly || !isTopParallel;
 
-    // スターラップ（上主筋横配列時：中央1本スターラップはなし。FG1/両側ハンチ・底盤250/300時は2本スターラップ）
-    if (useTwoLegStirrup) {
+    // スターラップ（底盤250/300または上主筋横配列時：中央縦筋・四角いフープなし、斜め45度スターラップのみ）
+    if (isDoubleStem) {
       const rH = 10;
       dxf += dLine(hoopL + rH, stY_top, hoopR - rH, stY_top, "REBAR");
       dxf += dArc(hoopR - rH, stY_top - rH, rH, 0, 90, "REBAR");
@@ -464,6 +464,23 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
           dxf += dLine(hoopL, stY_bot, stSlopeStartXL, stY_bot, "REBAR");
           dxf += dLine(stSlopeStartXL, stY_bot, stSlopeEndXL, stTargetTopY, "REBAR");
         }
+      }
+    } else if (isDiagonalOnly) {
+      if (isFG1Both) {
+        dxf += dLine(stSlopeEndXL - 120, stTargetTopY, stSlopeEndXL, stTargetTopY, "REBAR");
+        dxf += dLine(stSlopeEndXL, stTargetTopY, stSlopeStartXL, stY_bot, "REBAR");
+        dxf += dLine(stSlopeStartXL, stY_bot, stSlopeStartX, stY_bot, "REBAR");
+        dxf += dLine(stSlopeStartX, stY_bot, stSlopeEndX, stTargetTopY, "REBAR");
+        dxf += dLine(stSlopeEndX, stTargetTopY, stSlopeEndX + 120, stTargetTopY, "REBAR");
+      } else {
+        const stLeftX = hoopL;
+        dxf += dLine(stLeftX + 20, stY_top - 10, stLeftX + 15, stY_top, "REBAR");
+        dxf += dArc(stLeftX + 15, stY_top - 15, 15, 90, 180, "REBAR");
+        dxf += dLine(stLeftX, stY_top - 15, stLeftX, stY_bot + bendR, "REBAR");
+        dxf += dArc(stLeftX + bendR, stY_bot + bendR, bendR, 180, 270, "REBAR");
+        dxf += dLine(stLeftX + bendR, stY_bot, stSlopeStartX, stY_bot, "REBAR");
+        dxf += dLine(stSlopeStartX, stY_bot, stSlopeEndX, stTargetTopY, "REBAR");
+        dxf += dLine(stSlopeEndX, stTargetTopY, stSlopeEndX + 120, stTargetTopY, "REBAR");
       }
     } else if (!isTopParallel) {
       const stX = xStemCenter - 10;
@@ -504,8 +521,10 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
 
     // 縦筋引出線
     if (showStirrup) {
-      const stTargetPtX = useTwoLegStirrup ? hoopR : (xStemCenter - 10);
-      const stSuffix = isDoubleStem ? ' (フープ)' : (useTwoLegStirrup ? ' (2本)' : '');
+      const stTargetPtX = isDoubleStem
+        ? hoopR
+        : (isDiagonalOnly ? (isFG1Both ? (stSlopeStartX + stSlopeEndX) / 2 : hoopL) : (xStemCenter - 10));
+      const stSuffix = isDoubleStem ? ' (フープ)' : (isDiagonalOnly ? ' (斜めSTP)' : '');
       const stCalloutY = yGl - embedH * 0.55;
       dxf += dCallout(stTargetPtX, stCalloutY, xIn + 80, stCalloutY, xIn + 180, `縦筋: ${b.stirrupBar || 'D10@200'}${stSuffix}`, false, 50);
     }
@@ -544,7 +563,7 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
           dxf += dCircle(x2, stY_top - 12, rTop, "REBAR");
           topCalloutX = x2;
         }
-        topLabel = `${b.topSpec} (スラブ筋兼用可)`;
+        topLabel = `${b.topSpec}`;
       } else {
         const rTop = (b.topSpec && b.topSpec.startsWith('D13')) ? r13 : (b.topSpec.includes('D16') ? r16 : r13);
         dxf += dCircle(xStemCenter, stY_top - 12, rTop, "REBAR");
@@ -611,20 +630,29 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     const webDivs = Math.max(2, Math.ceil(webSpanH / 300));
     const webStepY = webSpanH / webDivs;
     let firstWebY = null;
+    let firstWebX = isDoubleStem ? (hoopR - 10) : xStemCenter;
     for (let wi = 1; wi < webDivs; wi++) {
       const wy = webTopLimitY - webStepY * wi;
       if (isDoubleStem) {
         dxf += dCircle(hoopL + 10, wy, r10, "REBAR");
         dxf += dCircle(hoopR - 10, wy, r10, "REBAR");
+      } else if (isDiagonalOnly) {
+        const tDiag = Math.max(0, Math.min(1, (wy - stY_bot) / ((stTargetTopY - stY_bot) || 1)));
+        const diagRx = stSlopeStartX + tDiag * (stSlopeEndX - stSlopeStartX) - 10;
+        dxf += dCircle(diagRx, wy, r10, "REBAR");
+        if (isFG1Both) {
+          const diagLx = stSlopeStartXL + tDiag * (stSlopeEndXL - stSlopeStartXL) + 10;
+          dxf += dCircle(diagLx, wy, r10, "REBAR");
+        }
+        if (firstWebY === null) firstWebX = diagRx;
       } else {
         dxf += dCircle(xStemCenter, wy, r10, "REBAR");
       }
       if (firstWebY === null) firstWebY = wy;
     }
     if (firstWebY !== null) {
-      const webPtX = isDoubleStem ? (hoopR - 10) : xStemCenter;
       const webLabelY = isSlabFlush ? (yGl - embedH * 0.25) : firstWebY;
-      dxf += dCallout(webPtX, firstWebY, xIn + 80, webLabelY, xIn + 180, `腹筋: D10@300`, false, 48);
+      dxf += dCallout(firstWebX, firstWebY, xIn + 80, webLabelY, xIn + 180, `腹筋: D10@300`, false, 48);
     }
 
     // スラブ筋 (スターラップまで延長配置)

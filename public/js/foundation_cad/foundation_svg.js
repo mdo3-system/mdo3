@@ -303,11 +303,11 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const stSlopeEndXL = stSlopeStartXL - dyRebar * (dxHaunch / (deltaH || 1));
 
   const isTopParallel = !isDoubleStem && beam.topSpec && beam.topSpec.includes('並列');
-  const useTwoLegStirrup = isDoubleStem || (isTopParallel && isFG1Family);
-  const showStirrup = useTwoLegStirrup || !isTopParallel;
+  const isDiagonalOnly = !isDoubleStem && isFG1Family && (isTopParallel || !isMatchStem);
+  const showStirrup = isDoubleStem || isDiagonalOnly || !isTopParallel;
 
-  // 縦筋（上主筋横配列時：中央1本スターラップはなし。FG1/両側ハンチ・底盤250/300時は2本スターラップ）
-  if (useTwoLegStirrup) {
+  // 縦筋
+  if (isDoubleStem) {
     const hoopPath =
       `M ${hoopL + 12} ${stY_top} L ${hoopR - 12} ${stY_top} ` +
       `A 10 10 0 0 1 ${hoopR} ${stY_top + 10} L ${hoopR} ${stY_bot - 10} ` +
@@ -321,6 +321,35 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
       if (isFG1Both) {
         path(`M ${hoopL} ${stY_bot} L ${stSlopeStartXL} ${stY_bot} L ${stSlopeEndXL} ${stTargetTopY}`, "#ef4444", 2.4);
       }
+    }
+  } else if (isDiagonalOnly) {
+    // 底盤250/300または上主筋横配列時：中央縦筋・四角いフープなし、斜め45度スターラップのみ
+    if (isFG1Both) {
+      const trapPath =
+        `M ${stSlopeEndXL - 120} ${stTargetTopY} ` +
+        `L ${stSlopeEndXL + 12} ${stTargetTopY} ` +
+        `Q ${stSlopeEndXL} ${stTargetTopY} ${stSlopeEndXL - 8} ${stTargetTopY + 12} ` +
+        `L ${stSlopeStartXL + 8} ${stY_bot - 12} ` +
+        `Q ${stSlopeStartXL} ${stY_bot} ${stSlopeStartXL + 14} ${stY_bot} ` +
+        `L ${stSlopeStartX - 14} ${stY_bot} ` +
+        `Q ${stSlopeStartX} ${stY_bot} ${stSlopeStartX + 8} ${stY_bot - 12} ` +
+        `L ${stSlopeEndX - 8} ${stTargetTopY + 12} ` +
+        `Q ${stSlopeEndX} ${stTargetTopY} ${stSlopeEndX + 12} ${stTargetTopY} ` +
+        `L ${stSlopeEndX + 120} ${stTargetTopY}`;
+      path(trapPath, "#ef4444", 2.6);
+    } else {
+      const stLeftX = hoopL;
+      const singleHaunchPath =
+        `M ${stLeftX + 20} ${stY_top + 10} ` +
+        `Q ${stLeftX} ${stY_top} ${stLeftX} ${stY_top + 15} ` +
+        `L ${stLeftX} ${stY_bot - bendR} ` +
+        `Q ${stLeftX} ${stY_bot} ${stLeftX + bendR} ${stY_bot} ` +
+        `L ${stSlopeStartX - 14} ${stY_bot} ` +
+        `Q ${stSlopeStartX} ${stY_bot} ${stSlopeStartX + 8} ${stY_bot - 12} ` +
+        `L ${stSlopeEndX - 8} ${stTargetTopY + 12} ` +
+        `Q ${stSlopeEndX} ${stTargetTopY} ${stSlopeEndX + 12} ${stTargetTopY} ` +
+        `L ${stSlopeEndX + 120} ${stTargetTopY}`;
+      path(singleHaunchPath, "#ef4444", 2.6);
     }
   } else if (!isTopParallel) {
     if (isFG1Family) {
@@ -365,10 +394,12 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
 
   // 天端同寸時スターラップ引出線の干渉回避
   if (showStirrup) {
-    const stTargetPtX = useTwoLegStirrup ? (hoopL) : (xStemCenter - 10);
-    const stSuffix = isDoubleStem ? ' (フープ)' : (useTwoLegStirrup ? ' (2本)' : '');
+    const stTargetPtX = isDoubleStem
+      ? hoopL
+      : (isDiagonalOnly ? (isFG1Both ? (stSlopeStartXL + stSlopeEndXL) / 2 : hoopL) : (xStemCenter - 10));
+    const stSuffix = isDoubleStem ? ' (フープ)' : (isDiagonalOnly ? ' (斜めSTP)' : '');
     if (isSlabFlush) {
-      const safeMidY = yGl + embedH * 0.4;
+      const safeMidY = isDiagonalOnly && isFG1Both ? (stY_bot + stTargetTopY) / 2 : (yGl + embedH * 0.4);
       drawCallout(stTargetPtX, safeMidY, xOutFace - 45, safeMidY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${stSuffix}`, "end");
     } else {
       const stLabelY = Math.min(yGl - 30, stY_top + 120);
@@ -417,7 +448,7 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
         circle(x2, stY_top + 12, rTopBar);
         topCalloutX = x2;
       }
-      topLabel = `${beam.topSpec} (スラブ筋兼用可)`;
+      topLabel = `${beam.topSpec}`;
     } else if (beam.topSpec === '1-D13') {
       circle(xStemCenter, stY_top + 12, r13);
     } else if (beam.topSpec === '2-D13') {
@@ -499,19 +530,29 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const webDivs = Math.max(2, Math.ceil(webSpanH / 300));
   const webStepY = webSpanH / webDivs;
   let midWebY = null;
+  let midWebX = isDoubleStem ? (hoopR - 10) : xStemCenter;
   for (let wi = 1; wi < webDivs; wi++) {
     const wy = webTopLimitY + webStepY * wi;
     if (isDoubleStem) {
       circle(hoopL + 10, wy, r10, "#fb923c");
       circle(hoopR - 10, wy, r10, "#fb923c");
+    } else if (isDiagonalOnly) {
+      // 斜め45度スターラップの内側に取り付く
+      const tDiag = Math.max(0, Math.min(1, (stY_bot - wy) / ((stY_bot - stTargetTopY) || 1)));
+      const diagRx = stSlopeStartX + tDiag * (stSlopeEndX - stSlopeStartX) - 10;
+      circle(diagRx, wy, r10, "#fb923c");
+      if (isFG1Both) {
+        const diagLx = stSlopeStartXL + tDiag * (stSlopeEndXL - stSlopeStartXL) + 10;
+        circle(diagLx, wy, r10, "#fb923c");
+      }
+      if (midWebY === null) midWebX = diagRx;
     } else {
       circle(xStemCenter, wy, r10, "#fb923c");
     }
     if (midWebY === null) midWebY = wy;
   }
   if (midWebY !== null) {
-    const webPtX = isDoubleStem ? (hoopR - 10) : xStemCenter;
-    drawCallout(webPtX, midWebY, xInFace + 55, midWebY, xInFace + 180, `腹筋: D10@300`, "start");
+    drawCallout(midWebX, midWebY, xInFace + 55, midWebY, xInFace + 180, `腹筋: D10@300`, "start");
   }
 
   // スラブ配筋 (スターラップまで延長配置)
