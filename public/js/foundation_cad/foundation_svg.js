@@ -303,9 +303,11 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const stSlopeEndXL = stSlopeStartXL - dyRebar * (dxHaunch / (deltaH || 1));
 
   const isTopParallel = !isDoubleStem && beam.topSpec && beam.topSpec.includes('並列');
+  const useTwoLegStirrup = isDoubleStem || (isTopParallel && isFG1Family);
+  const showStirrup = useTwoLegStirrup || !isTopParallel;
 
-  // 縦筋（上主筋横配列時は中央スターラップなし）
-  if (isDoubleStem) {
+  // 縦筋（上主筋横配列時：中央1本スターラップはなし。FG1/両側ハンチ・底盤250/300時は2本スターラップ）
+  if (useTwoLegStirrup) {
     const hoopPath =
       `M ${hoopL + 12} ${stY_top} L ${hoopR - 12} ${stY_top} ` +
       `A 10 10 0 0 1 ${hoopR} ${stY_top + 10} L ${hoopR} ${stY_bot - 10} ` +
@@ -362,14 +364,15 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   }
 
   // 天端同寸時スターラップ引出線の干渉回避
-  if (!isTopParallel) {
-    const stTargetPtX = isDoubleStem ? (hoopL) : (xStemCenter - 10);
+  if (showStirrup) {
+    const stTargetPtX = useTwoLegStirrup ? (hoopL) : (xStemCenter - 10);
+    const stSuffix = isDoubleStem ? ' (フープ)' : (useTwoLegStirrup ? ' (2本)' : '');
     if (isSlabFlush) {
       const safeMidY = yGl + embedH * 0.4;
-      drawCallout(stTargetPtX, safeMidY, xOutFace - 45, safeMidY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${isDoubleStem ? ' (フープ)' : ''}`, "end");
+      drawCallout(stTargetPtX, safeMidY, xOutFace - 45, safeMidY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${stSuffix}`, "end");
     } else {
       const stLabelY = Math.min(yGl - 30, stY_top + 120);
-      drawCallout(stTargetPtX, (stY_top + yGl) / 2, xOutFace - 35, stLabelY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${isDoubleStem ? ' (フープ)' : ''}`, "end");
+      drawCallout(stTargetPtX, (stY_top + yGl) / 2, xOutFace - 35, stLabelY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${stSuffix}`, "end");
     }
   }
 

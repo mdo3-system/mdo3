@@ -442,9 +442,11 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     const stSlopeEndXL = stSlopeStartXL - dyRebar * (dxHaunch / (deltaH || 1));
 
     const isTopParallel = !isDoubleStem && b.topSpec && b.topSpec.includes('並列');
+    const useTwoLegStirrup = isDoubleStem || (isTopParallel && isFG1Family);
+    const showStirrup = useTwoLegStirrup || !isTopParallel;
 
-    // スターラップ（上主筋横配列時は中央スターラップなし）
-    if (isDoubleStem) {
+    // スターラップ（上主筋横配列時：中央1本スターラップはなし。FG1/両側ハンチ・底盤250/300時は2本スターラップ）
+    if (useTwoLegStirrup) {
       const rH = 10;
       dxf += dLine(hoopL + rH, stY_top, hoopR - rH, stY_top, "REBAR");
       dxf += dArc(hoopR - rH, stY_top - rH, rH, 0, 90, "REBAR");
@@ -501,10 +503,11 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     }
 
     // 縦筋引出線
-    if (!isTopParallel) {
-      const stTargetPtX = isDoubleStem ? hoopR : (xStemCenter - 10);
+    if (showStirrup) {
+      const stTargetPtX = useTwoLegStirrup ? hoopR : (xStemCenter - 10);
+      const stSuffix = isDoubleStem ? ' (フープ)' : (useTwoLegStirrup ? ' (2本)' : '');
       const stCalloutY = yGl - embedH * 0.55;
-      dxf += dCallout(stTargetPtX, stCalloutY, xIn + 80, stCalloutY, xIn + 180, `縦筋: ${b.stirrupBar || 'D10@200'}${isDoubleStem ? ' (フープ)' : ''}`, false, 50);
+      dxf += dCallout(stTargetPtX, stCalloutY, xIn + 80, stCalloutY, xIn + 180, `縦筋: ${b.stirrupBar || 'D10@200'}${stSuffix}`, false, 50);
     }
 
     // 上主筋
