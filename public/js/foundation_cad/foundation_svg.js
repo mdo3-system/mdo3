@@ -324,18 +324,34 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     }
   } else if (isDiagonalOnly) {
     // 底盤250/300または上主筋横配列時：中央縦筋・四角いフープなし、斜め45度スターラップのみ
+    const filletDist = Math.min(18, Math.max(5, (stSlopeStartX - (xStemCenter - 10 + bendR)) / 2));
+    const p1x = stSlopeStartX - filletDist;
+    const p1y = stY_bot;
+    const cx1 = stSlopeStartX;
+    const cy1 = stY_bot;
+    const p2x = stSlopeStartX + filletDist * cosTheta;
+    const p2y = stY_bot - filletDist * sinTheta;
+    const p3x = stSlopeEndX - filletDist * cosTheta;
+    const p3y = stTargetTopY + filletDist * sinTheta;
+    const cx2 = stSlopeEndX;
+    const cy2 = stTargetTopY;
+    const p4x = stSlopeEndX + filletDist;
+    const p4y = stTargetTopY;
+
     if (isFG1Both) {
+      // 左側は右側を通り芯(xStemCenter)で反転複写
+      const mx = (x) => 2 * xStemCenter - x;
       const trapPath =
-        `M ${stSlopeEndXL - 120} ${stTargetTopY} ` +
-        `L ${stSlopeEndXL + 12} ${stTargetTopY} ` +
-        `Q ${stSlopeEndXL} ${stTargetTopY} ${stSlopeEndXL - 8} ${stTargetTopY + 12} ` +
-        `L ${stSlopeStartXL + 8} ${stY_bot - 12} ` +
-        `Q ${stSlopeStartXL} ${stY_bot} ${stSlopeStartXL + 14} ${stY_bot} ` +
-        `L ${stSlopeStartX - 14} ${stY_bot} ` +
-        `Q ${stSlopeStartX} ${stY_bot} ${stSlopeStartX + 8} ${stY_bot - 12} ` +
-        `L ${stSlopeEndX - 8} ${stTargetTopY + 12} ` +
-        `Q ${stSlopeEndX} ${stTargetTopY} ${stSlopeEndX + 12} ${stTargetTopY} ` +
-        `L ${stSlopeEndX + 120} ${stTargetTopY}`;
+        `M ${mx(p4x + 120)} ${p4y} ` +
+        `L ${mx(p4x)} ${p4y} ` +
+        `Q ${mx(cx2)} ${cy2} ${mx(p3x)} ${p3y} ` +
+        `L ${mx(p2x)} ${p2y} ` +
+        `Q ${mx(cx1)} ${cy1} ${mx(p1x)} ${p1y} ` +
+        `L ${p1x} ${p1y} ` +
+        `Q ${cx1} ${cy1} ${p2x} ${p2y} ` +
+        `L ${p3x} ${p3y} ` +
+        `Q ${cx2} ${cy2} ${p4x} ${p4y} ` +
+        `L ${p4x + 120} ${p4y}`;
       path(trapPath, "#ef4444", 2.6);
     } else {
       const stLeftX = hoopL;
@@ -344,11 +360,11 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
         `Q ${stLeftX} ${stY_top} ${stLeftX} ${stY_top + 15} ` +
         `L ${stLeftX} ${stY_bot - bendR} ` +
         `Q ${stLeftX} ${stY_bot} ${stLeftX + bendR} ${stY_bot} ` +
-        `L ${stSlopeStartX - 14} ${stY_bot} ` +
-        `Q ${stSlopeStartX} ${stY_bot} ${stSlopeStartX + 8} ${stY_bot - 12} ` +
-        `L ${stSlopeEndX - 8} ${stTargetTopY + 12} ` +
-        `Q ${stSlopeEndX} ${stTargetTopY} ${stSlopeEndX + 12} ${stTargetTopY} ` +
-        `L ${stSlopeEndX + 120} ${stTargetTopY}`;
+        `L ${p1x} ${p1y} ` +
+        `Q ${cx1} ${cy1} ${p2x} ${p2y} ` +
+        `L ${p3x} ${p3y} ` +
+        `Q ${cx2} ${cy2} ${p4x} ${p4y} ` +
+        `L ${p4x + 120} ${p4y}`;
       path(singleHaunchPath, "#ef4444", 2.6);
     }
   } else if (!isTopParallel) {
@@ -394,16 +410,21 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
 
   // 天端同寸時スターラップ引出線の干渉回避
   if (showStirrup) {
-    const stTargetPtX = isDoubleStem
-      ? hoopL
-      : (isDiagonalOnly ? (isFG1Both ? (stSlopeStartXL + stSlopeEndXL) / 2 : hoopL) : (xStemCenter - 10));
-    const stSuffix = isDoubleStem ? ' (フープ)' : (isDiagonalOnly ? ' (斜めSTP)' : '');
-    if (isSlabFlush) {
-      const safeMidY = isDiagonalOnly && isFG1Both ? (stY_bot + stTargetTopY) / 2 : (yGl + embedH * 0.4);
-      drawCallout(stTargetPtX, safeMidY, xOutFace - 45, safeMidY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${stSuffix}`, "end");
+    if (isDiagonalOnly && isFG1Both) {
+      const mx = (x) => 2 * xStemCenter - x;
+      const diagMidX = (mx(stSlopeStartX) + mx(stSlopeEndX)) / 2;
+      const diagMidY = (stY_bot + stTargetTopY) / 2;
+      drawCallout(diagMidX, diagMidY, xOutFace - 180, diagMidY + 60, xOutFace - 230, `${beam.stirrupBar || 'D10@200'} (斜めSTP)`, "end");
     } else {
-      const stLabelY = Math.min(yGl - 30, stY_top + 120);
-      drawCallout(stTargetPtX, (stY_top + yGl) / 2, xOutFace - 35, stLabelY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${stSuffix}`, "end");
+      const stTargetPtX = isDoubleStem ? hoopL : (isDiagonalOnly ? hoopL : (xStemCenter - 10));
+      const stSuffix = isDoubleStem ? ' (フープ)' : (isDiagonalOnly ? ' (斜めSTP)' : '');
+      if (isSlabFlush) {
+        const safeMidY = yGl + embedH * 0.4;
+        drawCallout(stTargetPtX, safeMidY, xOutFace - 45, safeMidY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${stSuffix}`, "end");
+      } else {
+        const stLabelY = Math.min(yGl - 30, stY_top + 120);
+        drawCallout(stTargetPtX, (stY_top + yGl) / 2, xOutFace - 35, stLabelY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${stSuffix}`, "end");
+      }
     }
   }
 
@@ -466,8 +487,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     }
   }
 
-  // 上主筋の引出線
-  const topCalloutElbowY = isSlabFlush ? (stY_top - 30) : (stY_top - 20);
+  // 上主筋の引出線（スラブ天端同寸時はコンクリート上端より上に逃がす）
+  const topCalloutElbowY = isSlabFlush ? (ySlabTop - 25) : (stY_top - 20);
   drawCallout(topCalloutX, stY_top + 12, xInFace + 60, topCalloutElbowY, xInFace + 180, `上主筋: ${topLabel}`, "start");
 
   const botBaseY = stY_bot - 12;
@@ -569,23 +590,13 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     // 短辺点筋もスターラップ近傍からスラブ全域へ配する
     const startShortX = isDoubleStem ? (hoopR + 25) : (stRefX + 35);
     let px = startShortX;
-    const pts = [];
     while (px < xBreak - 20) {
       circle(px, yTopShort, rShort);
       if (isDoubleSlab) {
         circle(px, yBotShort, rShort);
       }
-      pts.push(px);
       px += sPitch;
     }
-
-    if (pts.length >= 1) {
-      const calloutIdx = pts.length > 1 ? 1 : 0;
-      const slabTypeStr = isDoubleSlab ? ' (W配筋)' : '';
-      const shortCalloutY = isSlabFlush ? (ySlabTop - 30) : (ySlabTop - 45);
-      drawCallout(pts[calloutIdx], yTopShort, pts[calloutIdx] + 35, shortCalloutY, pts[calloutIdx] + 130, `スラブ短辺: ${slabCommon.shortBar}${slabTypeStr}`, "start");
-    }
-    drawCallout(xBreak - 80, yTopLong, xBreak - 50, ySlabTop + 70, xBreak + 80, `スラブ長辺: ${slabCommon.longBar} (スターラップ定着)`, "start");
 
   } else {
     line(xBreakL, yTopLong, xBreakR, yTopLong, "#ef4444", 2.2);
@@ -594,21 +605,13 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     }
 
     let px = xBreakL + 25;
-    let firstPtX = null;
     while (px < xBreakR - 20) {
       circle(px, yTopShort, rShort);
       if (isDoubleSlab) {
         circle(px, yBotShort, rShort);
       }
-      if (!firstPtX && px > xInFace + 15) firstPtX = px;
       px += sPitch;
     }
-
-    if (firstPtX) {
-      const slabTypeStr = isDoubleSlab ? ' (W配筋)' : '';
-      drawCallout(firstPtX, yTopShort, firstPtX + 30, ySlabTop - 40, xBreakR + 30, `スラブ短辺: ${slabCommon.shortBar}${slabTypeStr}`, "start");
-    }
-    drawCallout(xBreakR - 60, yTopLong, xBreakR - 20, ySlabTop + 70, xBreakR + 30, `スラブ長辺: ${slabCommon.longBar}`, "start");
   }
 
   // 4. 寸法線

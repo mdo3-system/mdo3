@@ -467,9 +467,10 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
       }
     } else if (isDiagonalOnly) {
       if (isFG1Both) {
-        dxf += dLine(stSlopeEndXL - 120, stTargetTopY, stSlopeEndXL, stTargetTopY, "REBAR");
-        dxf += dLine(stSlopeEndXL, stTargetTopY, stSlopeStartXL, stY_bot, "REBAR");
-        dxf += dLine(stSlopeStartXL, stY_bot, stSlopeStartX, stY_bot, "REBAR");
+        const mx = (x) => 2 * xStemCenter - x;
+        dxf += dLine(mx(stSlopeEndX + 120), stTargetTopY, mx(stSlopeEndX), stTargetTopY, "REBAR");
+        dxf += dLine(mx(stSlopeEndX), stTargetTopY, mx(stSlopeStartX), stY_bot, "REBAR");
+        dxf += dLine(mx(stSlopeStartX), stY_bot, stSlopeStartX, stY_bot, "REBAR");
         dxf += dLine(stSlopeStartX, stY_bot, stSlopeEndX, stTargetTopY, "REBAR");
         dxf += dLine(stSlopeEndX, stTargetTopY, stSlopeEndX + 120, stTargetTopY, "REBAR");
       } else {
@@ -521,12 +522,17 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
 
     // 縦筋引出線
     if (showStirrup) {
-      const stTargetPtX = isDoubleStem
-        ? hoopR
-        : (isDiagonalOnly ? (isFG1Both ? (stSlopeStartX + stSlopeEndX) / 2 : hoopL) : (xStemCenter - 10));
-      const stSuffix = isDoubleStem ? ' (フープ)' : (isDiagonalOnly ? ' (斜めSTP)' : '');
-      const stCalloutY = yGl - embedH * 0.55;
-      dxf += dCallout(stTargetPtX, stCalloutY, xIn + 80, stCalloutY, xIn + 180, `縦筋: ${b.stirrupBar || 'D10@200'}${stSuffix}`, false, 50);
+      if (isDiagonalOnly && isFG1Both) {
+        const mx = (x) => 2 * xStemCenter - x;
+        const diagMidX = (mx(stSlopeStartX) + mx(stSlopeEndX)) / 2;
+        const diagMidY = (stY_bot + stTargetTopY) / 2;
+        dxf += dCallout(diagMidX, diagMidY, xOut - 180, diagMidY - 60, xOut - 230, `${b.stirrupBar || 'D10@200'} (斜めSTP)`, true, 50);
+      } else {
+        const stTargetPtX = isDoubleStem ? hoopR : (isDiagonalOnly ? hoopL : (xStemCenter - 10));
+        const stSuffix = isDoubleStem ? ' (フープ)' : (isDiagonalOnly ? ' (斜めSTP)' : '');
+        const stCalloutY = yGl - embedH * 0.55;
+        dxf += dCallout(stTargetPtX, stCalloutY, xIn + 80, stCalloutY, xIn + 180, `縦筋: ${b.stirrupBar || 'D10@200'}${stSuffix}`, false, 50);
+      }
     }
 
     // 上主筋
@@ -573,7 +579,7 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
         }
       }
     }
-    const topElbowY = isSlabFlush ? (ySlabTop + 150) : (stY_top + 40);
+    const topElbowY = isSlabFlush ? (ySlabTop + 45) : (stY_top + 40);
     dxf += dCallout(topCalloutX, stY_top - 12, xIn + 80, topElbowY, xIn + 180, `上主筋: ${topLabel}`, false, 50);
 
     // 下主筋
@@ -668,35 +674,22 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
       // スラブ短辺点筋もスターラップ近傍から配置する
       const startShortX = isDoubleStem ? (hoopR + 25) : (stRefX + 35);
       let spx = startShortX;
-      const shortPts = [];
       while (spx < xBreak - 20) {
         dxf += dCircle(spx, yTopShort, rShort, "REBAR");
         if (isDoubleSlab) dxf += dCircle(spx, yBotShort, rShort, "REBAR");
-        shortPts.push(spx);
         spx += sPitch;
       }
-      if (shortPts.length > 0) {
-        const ptTarget = shortPts.length > 1 ? shortPts[1] : shortPts[0];
-        dxf += dCallout(ptTarget, yTopShort, ptTarget + 40, ySlabTop + 70, ptTarget + 120, `スラブ短辺: ${shortSpecStr}${isDoubleSlab ? ' (W)' : ''}`, false, 50);
-      }
-      dxf += dCallout(xBreak - 90, yTopLong, xBreak - 40, ySlabBot - 85, xBreak + 20, `スラブ長辺: ${longSpecStr}`, false, 50);
     } else {
       dxf += dLine(xBreakL, yTopLong, xBreakR, yTopLong, "REBAR");
       if (isDoubleSlab) {
         dxf += dLine(xBreakL, yBotLong, xBreakR, yBotLong, "REBAR");
       }
       let spx = xBreakL + 25;
-      let firstPt = null;
       while (spx < xBreakR - 20) {
         dxf += dCircle(spx, yTopShort, rShort, "REBAR");
         if (isDoubleSlab) dxf += dCircle(spx, yBotShort, rShort, "REBAR");
-        if (!firstPt && spx > xIn + 15) firstPt = spx;
         spx += sPitch;
       }
-      if (firstPt) {
-        dxf += dCallout(firstPt, yTopShort, firstPt + 30, ySlabTop + 70, xBreakR + 30, `スラブ短辺: ${shortSpecStr}${isDoubleSlab ? ' (W)' : ''}`, false, 50);
-      }
-      dxf += dCallout(xBreakR - 60, yTopLong, xBreakR - 20, ySlabBot - 85, xBreakR + 30, `スラブ長辺: ${longSpecStr}`, false, 50);
     }
 
     // 寸法線 (leftEdgeX基準で配置し、FG2でもスラブやGL文字と一切被らないように整列)
