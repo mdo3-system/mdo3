@@ -302,7 +302,9 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const stSlopeEndX = stSlopeStartX + dyRebar * (dxHaunch / (deltaH || 1));
   const stSlopeEndXL = stSlopeStartXL - dyRebar * (dxHaunch / (deltaH || 1));
 
-  // 縦筋
+  const isTopParallel = !isDoubleStem && beam.topSpec && beam.topSpec.includes('並列');
+
+  // 縦筋（上主筋横配列時は中央スターラップなし）
   if (isDoubleStem) {
     const hoopPath =
       `M ${hoopL + 12} ${stY_top} L ${hoopR - 12} ${stY_top} ` +
@@ -318,7 +320,7 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
         path(`M ${hoopL} ${stY_bot} L ${stSlopeStartXL} ${stY_bot} L ${stSlopeEndXL} ${stTargetTopY}`, "#ef4444", 2.4);
       }
     }
-  } else {
+  } else if (!isTopParallel) {
     if (isFG1Family) {
       const stX_out = xStemCenter - 10;
       const filletDist = Math.min(18, Math.max(5, (stSlopeStartX - (stX_out + bendR)) / 2));
@@ -360,13 +362,15 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   }
 
   // 天端同寸時スターラップ引出線の干渉回避
-  const stTargetPtX = isDoubleStem ? (hoopL) : (xStemCenter - 10);
-  if (isSlabFlush) {
-    const safeMidY = yGl + embedH * 0.4;
-    drawCallout(stTargetPtX, safeMidY, xOutFace - 45, safeMidY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${isDoubleStem ? ' (フープ)' : ''}`, "end");
-  } else {
-    const stLabelY = Math.min(yGl - 30, stY_top + 120);
-    drawCallout(stTargetPtX, (stY_top + yGl) / 2, xOutFace - 35, stLabelY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${isDoubleStem ? ' (フープ)' : ''}`, "end");
+  if (!isTopParallel) {
+    const stTargetPtX = isDoubleStem ? (hoopL) : (xStemCenter - 10);
+    if (isSlabFlush) {
+      const safeMidY = yGl + embedH * 0.4;
+      drawCallout(stTargetPtX, safeMidY, xOutFace - 45, safeMidY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${isDoubleStem ? ' (フープ)' : ''}`, "end");
+    } else {
+      const stLabelY = Math.min(yGl - 30, stY_top + 120);
+      drawCallout(stTargetPtX, (stY_top + yGl) / 2, xOutFace - 35, stLabelY, xOutFace - 110, `${beam.stirrupBar || 'D10@200'}${isDoubleStem ? ' (フープ)' : ''}`, "end");
+    }
   }
 
   // 主筋描画 & dt算定
@@ -377,6 +381,7 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const r13 = getBarRadius('D13');
   const r16 = getBarRadius('D16');
 
+  let topCalloutX = xStemCenter;
   if (isDoubleStem) {
     const rTopBar = beam.topSpec.includes('D16') ? r16 : r13;
     circle(hoopL + 12, stY_top + 12, rTopBar);
@@ -387,18 +392,29 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
       circle(hoopR - 12, stY_top + 12 + 38, r2);
     }
   } else {
-    if (beam.topSpec && beam.topSpec.includes('並列')) {
+    if (isTopParallel) {
       const rTopBar = beam.topSpec.includes('D16') ? r16 : r13;
-      const pL = xOutFace + 38;
-      const pR = xInFace - 38;
+      const stLeftInnerX = xStemCenter - 10 + bendR;
+      const pL = (isFG1Family && !isMatchStem)
+        ? (isFG1Both ? (xBaseStart + 45) : (stLeftInnerX + 8))
+        : (xOutFace + 38);
+      const pR = (isFG1Family && !isMatchStem)
+        ? (isFG1Both ? (xBaseEnd - 45) : Math.max(stSlopeStartX - 15, pL + 40))
+        : (xInFace - 38);
+      const pM = (pL + pR) / 2;
       if (beam.topSpec.startsWith('3-')) {
         circle(pL, stY_top + 12, rTopBar);
-        circle(xStemCenter, stY_top + 12, rTopBar);
+        circle(pM, stY_top + 12, rTopBar);
         circle(pR, stY_top + 12, rTopBar);
+        topCalloutX = pR;
       } else {
-        circle(xStemCenter - Math.min(26, (pR - pL) / 2), stY_top + 12, rTopBar);
-        circle(xStemCenter + Math.min(26, (pR - pL) / 2), stY_top + 12, rTopBar);
+        const x1 = (isFG1Family && !isMatchStem) ? (pL + 4) : (xStemCenter - Math.min(26, (pR - pL) / 2));
+        const x2 = (isFG1Family && !isMatchStem) ? (pR - 4) : (xStemCenter + Math.min(26, (pR - pL) / 2));
+        circle(x1, stY_top + 12, rTopBar);
+        circle(x2, stY_top + 12, rTopBar);
+        topCalloutX = x2;
       }
+      topLabel = `${beam.topSpec} (スラブ筋兼用可)`;
     } else if (beam.topSpec === '1-D13') {
       circle(xStemCenter, stY_top + 12, r13);
     } else if (beam.topSpec === '2-D13') {
@@ -418,7 +434,7 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
 
   // 上主筋の引出線
   const topCalloutElbowY = isSlabFlush ? (stY_top - 30) : (stY_top - 20);
-  drawCallout(xStemCenter, stY_top + 12, xInFace + 60, topCalloutElbowY, xInFace + 180, `上主筋: ${topLabel}`, "start");
+  drawCallout(topCalloutX, stY_top + 12, xInFace + 60, topCalloutElbowY, xInFace + 180, `上主筋: ${topLabel}`, "start");
 
   const botBaseY = stY_bot - 12;
   const stLeftInnerX = xStemCenter - 10 + bendR;

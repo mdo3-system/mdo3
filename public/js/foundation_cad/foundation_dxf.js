@@ -441,7 +441,9 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     const stSlopeEndX = stSlopeStartX + dyRebar * (dxHaunch / (deltaH || 1));
     const stSlopeEndXL = stSlopeStartXL - dyRebar * (dxHaunch / (deltaH || 1));
 
-    // スターラップ
+    const isTopParallel = !isDoubleStem && b.topSpec && b.topSpec.includes('並列');
+
+    // スターラップ（上主筋横配列時は中央スターラップなし）
     if (isDoubleStem) {
       const rH = 10;
       dxf += dLine(hoopL + rH, stY_top, hoopR - rH, stY_top, "REBAR");
@@ -461,7 +463,7 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
           dxf += dLine(stSlopeStartXL, stY_bot, stSlopeEndXL, stTargetTopY, "REBAR");
         }
       }
-    } else {
+    } else if (!isTopParallel) {
       const stX = xStemCenter - 10;
       if (isFG1Family) {
         dxf += dLine(stX + 20, stY_top - 10, stX + 15, stY_top, "REBAR");
@@ -499,12 +501,15 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     }
 
     // 縦筋引出線
-    const stTargetPtX = isDoubleStem ? hoopR : (xStemCenter - 10);
-    const stCalloutY = yGl - embedH * 0.55;
-    dxf += dCallout(stTargetPtX, stCalloutY, xIn + 80, stCalloutY, xIn + 180, `縦筋: ${b.stirrupBar || 'D10@200'}${isDoubleStem ? ' (フープ)' : ''}`, false, 50);
+    if (!isTopParallel) {
+      const stTargetPtX = isDoubleStem ? hoopR : (xStemCenter - 10);
+      const stCalloutY = yGl - embedH * 0.55;
+      dxf += dCallout(stTargetPtX, stCalloutY, xIn + 80, stCalloutY, xIn + 180, `縦筋: ${b.stirrupBar || 'D10@200'}${isDoubleStem ? ' (フープ)' : ''}`, false, 50);
+    }
 
     // 上主筋
     let topLabel = b.topSpec || '2-D13';
+    let topCalloutX = xStemCenter;
     if (isDoubleStem) {
       const rTop = b.topSpec.includes('D16') ? r16 : r13;
       dxf += dCircle(hoopL + 12, stY_top - 12, rTop, "REBAR");
@@ -515,18 +520,28 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
         dxf += dCircle(hoopR - 12, stY_top - 12 - 38, r2, "REBAR");
       }
     } else {
-      if (b.topSpec && b.topSpec.includes('並列')) {
+      if (isTopParallel) {
         const rTop = b.topSpec.includes('D16') ? r16 : r13;
-        const pL = xOut + 38;
-        const pR = xIn - 38;
+        const pL = (isFG1Family && !isMatchStem)
+          ? (isFG1Both ? (xBaseStart + 45) : (xStemCenter - 10 + bendR + 8))
+          : (xOut + 38);
+        const pR = (isFG1Family && !isMatchStem)
+          ? (isFG1Both ? (xBaseEnd - 45) : Math.max(stSlopeStartX - 15, pL + 40))
+          : (xIn - 38);
+        const pM = (pL + pR) / 2;
         if (b.topSpec.startsWith('3-')) {
           dxf += dCircle(pL, stY_top - 12, rTop, "REBAR");
-          dxf += dCircle(xStemCenter, stY_top - 12, rTop, "REBAR");
+          dxf += dCircle(pM, stY_top - 12, rTop, "REBAR");
           dxf += dCircle(pR, stY_top - 12, rTop, "REBAR");
+          topCalloutX = pR;
         } else {
-          dxf += dCircle(xStemCenter - Math.min(26, (pR - pL) / 2), stY_top - 12, rTop, "REBAR");
-          dxf += dCircle(xStemCenter + Math.min(26, (pR - pL) / 2), stY_top - 12, rTop, "REBAR");
+          const x1 = (isFG1Family && !isMatchStem) ? (pL + 4) : (xStemCenter - Math.min(26, (pR - pL) / 2));
+          const x2 = (isFG1Family && !isMatchStem) ? (pR - 4) : (xStemCenter + Math.min(26, (pR - pL) / 2));
+          dxf += dCircle(x1, stY_top - 12, rTop, "REBAR");
+          dxf += dCircle(x2, stY_top - 12, rTop, "REBAR");
+          topCalloutX = x2;
         }
+        topLabel = `${b.topSpec} (スラブ筋兼用可)`;
       } else {
         const rTop = (b.topSpec && b.topSpec.startsWith('D13')) ? r13 : (b.topSpec.includes('D16') ? r16 : r13);
         dxf += dCircle(xStemCenter, stY_top - 12, rTop, "REBAR");
@@ -537,7 +552,7 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
       }
     }
     const topElbowY = isSlabFlush ? (ySlabTop + 150) : (stY_top + 40);
-    dxf += dCallout(xStemCenter, stY_top - 12, xIn + 80, topElbowY, xIn + 180, `上主筋: ${topLabel}`, false, 50);
+    dxf += dCallout(topCalloutX, stY_top - 12, xIn + 80, topElbowY, xIn + 180, `上主筋: ${topLabel}`, false, 50);
 
     // 下主筋
     const botBaseY = stY_bot + 12;
