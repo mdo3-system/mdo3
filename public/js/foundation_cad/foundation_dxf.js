@@ -237,6 +237,8 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
   beamList.forEach((b, idx) => {
     const ox = idx * pitchX;
     const isFG1 = (b.baseSpec === 'FG1');
+    const isFG1Both = (b.baseSpec === 'FG1_BOTH');
+    const isFG1Family = isFG1 || isFG1Both;
     const isDoubleStem = (b.stemArrangement === 'double');
     const isDoubleSlab = (b.slabArrangement === 'double');
 
@@ -247,7 +249,8 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     const concD = Math.max(totalH - levelerT, 100);
     const stemW = b.stemW || 150;
     const isMatchStem = (b.baseToeWidthType === 'matchStem');
-    const totalBaseW = isFG1 ? (isMatchStem ? stemW : 250) : stemW;
+    const fixedBaseW = (b.baseToeWidthType === 'fixed300') ? 300 : 250;
+    const totalBaseW = isFG1Family ? (isMatchStem ? stemW : fixedBaseW) : stemW;
     const toeW = Math.max(totalBaseW - stemW, 0);
 
     // DXF座標系 (上向き +Y, 設計GL = 0)
@@ -268,18 +271,30 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     const xOut = ox;
     const xIn = ox + stemW;
     const xStemCenter = (xOut + xIn) / 2;
-    const xBaseEnd = ox + totalBaseW;
+    const xBaseStart = isFG1Both ? (xOut - toeW / 2) : xOut;
+    const xBaseEnd = isFG1Both ? (xIn + toeW / 2) : (ox + totalBaseW);
     const xSlopeEnd = xBaseEnd + dxHaunch;
+    const xSlopeStartL = xBaseStart - dxHaunch;
     const xBreak = ox + 750;
-    const xBreakL = xOut - 320;
-    const xBreakR = xIn + 320;
+    const xBreakL = xOut - 350;
+    const xBreakR = xIn + 350;
 
-    // 左端基準位置 (FG1はxOut、FG2はxBreakL)
+    // 通り芯位置
+    let xAxis = xStemCenter;
+    if (b.centerLinePos === 'baseCenter') {
+      xAxis = (xBaseStart + xBaseEnd) / 2;
+    } else if (b.centerLinePos === 'outFace') {
+      xAxis = xOut;
+    } else if (b.centerLinePos === 'custom') {
+      xAxis = xOut + (typeof b.centerLineOffset === 'number' ? b.centerLineOffset : stemW / 2);
+    }
+
+    // 左端基準位置 (FG1はxOut、FG1_BOTH/FG2はxBreakL)
     const leftEdgeX = isFG1 ? xOut : xBreakL;
 
     // タイトル (高さ70mm / 48mm)
-    const toeStr = isMatchStem ? `底盤同寸${stemW}mm` : `底盤250mm`;
-    const typeLabel = isFG1 ? `FG1仕様 (${toeStr})` : 'FG2仕様 (内部T型梁)';
+    const toeStr = isMatchStem ? `底盤同寸${stemW}mm` : `底盤${fixedBaseW}mm`;
+    const typeLabel = isFG1Both ? `FG1両側ハンチ仕様 (${toeStr})` : (isFG1 ? `FG1仕様 (${toeStr})` : 'FG2仕様 (内部T型梁)');
     const stemTypeDesc = isDoubleStem ? '立上りW' : '立上りS';
     const slabTypeDesc = isDoubleSlab ? 'スラブW' : 'スラブS';
 
@@ -309,6 +324,31 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
       dxf += dLine(xOut - 40, yBot, xOut, yBot, "GRAVEL");
 
       dxf += dBreak(xBreak, ySlabTop + 30, ySlabBot - subThick - 30);
+    } else if (isFG1Both) {
+      const topY = isSlabFlush ? ySlabTop : yConcTop;
+      dxf += dThickLine(xBreakL, ySlabBot, xSlopeStartL, ySlabBot, "CONCRETE");
+      dxf += dThickLine(xSlopeStartL, ySlabBot, xBaseStart, yBot, "CONCRETE");
+      dxf += dThickLine(xBaseStart, yBot, xBaseEnd, yBot, "CONCRETE");
+      dxf += dThickLine(xBaseEnd, yBot, xSlopeEnd, ySlabBot, "CONCRETE");
+      dxf += dThickLine(xSlopeEnd, ySlabBot, xBreakR, ySlabBot, "CONCRETE");
+      if (!isSlabFlush) {
+        dxf += dThickLine(xBreakL, ySlabTop, xOut, ySlabTop, "CONCRETE");
+        dxf += dThickLine(xOut, ySlabTop, xOut, topY, "CONCRETE");
+        dxf += dThickLine(xOut, topY, xIn, topY, "CONCRETE");
+        dxf += dThickLine(xIn, topY, xIn, ySlabTop, "CONCRETE");
+        dxf += dThickLine(xIn, ySlabTop, xBreakR, ySlabTop, "CONCRETE");
+      } else {
+        dxf += dThickLine(xBreakL, ySlabTop, xBreakR, ySlabTop, "CONCRETE");
+      }
+
+      dxf += dLine(xBreakL, ySlabBot - subThick, xSlopeStartL - 20, ySlabBot - subThick, "GRAVEL");
+      dxf += dLine(xSlopeStartL - 20, ySlabBot - subThick, xBaseStart - 20, yBot - subThick, "GRAVEL");
+      dxf += dLine(xBaseStart - 20, yBot - subThick, xBaseEnd + 20, yBot - subThick, "GRAVEL");
+      dxf += dLine(xBaseEnd + 20, yBot - subThick, xSlopeEnd + 20, ySlabBot - subThick, "GRAVEL");
+      dxf += dLine(xSlopeEnd + 20, ySlabBot - subThick, xBreakR, ySlabBot - subThick, "GRAVEL");
+
+      dxf += dBreak(xBreakL, ySlabTop + 30, ySlabBot - subThick - 30);
+      dxf += dBreak(xBreakR, ySlabTop + 30, ySlabBot - subThick - 30);
     } else {
       if (yBot < ySlabBot) {
         dxf += dThickLine(xOut, yConcTop, xIn, yConcTop, "CONCRETE");
@@ -344,8 +384,8 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     }
 
     // 通り芯 (一点鎖線)
-    dxf += dDashDotLine(xStemCenter, yTop + 40, xStemCenter, yBot - 220, "CENTER");
-    dxf += dText("通り芯", xStemCenter - 65, yBot - 285, "CENTER", 45);
+    dxf += dDashDotLine(xAxis, yTop + 40, xAxis, yBot - 220, "CENTER");
+    dxf += dText("通り芯", xAxis - 65, yBot - 285, "CENTER", 45);
 
     // 設計GL (一点鎖線) ＆ 平均GL (三点鎖線)
     const glLeftX = leftEdgeX - 650;
@@ -394,10 +434,12 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
 
     const shiftX = (sinTheta > 0.02) ? (60 * (1 - cosTheta) / sinTheta) : 0;
     const stSlopeStartX = Math.max(xBaseEnd - shiftX, xStemCenter + 10);
+    const stSlopeStartXL = Math.min(xBaseStart + shiftX, xStemCenter - 10);
 
     const stTargetTopY = yTopLong;
     const dyRebar = stTargetTopY - stY_bot;
     const stSlopeEndX = stSlopeStartX + dyRebar * (dxHaunch / (deltaH || 1));
+    const stSlopeEndXL = stSlopeStartXL - dyRebar * (dxHaunch / (deltaH || 1));
 
     // スターラップ
     if (isDoubleStem) {
@@ -411,13 +453,17 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
       dxf += dLine(hoopL, stY_bot + rH, hoopL, stY_top - rH, "REBAR");
       dxf += dArc(hoopL + rH, stY_top - rH, rH, 90, 180, "REBAR");
 
-      if (isFG1) {
+      if (isFG1Family) {
         dxf += dLine(hoopR, stY_bot, stSlopeStartX, stY_bot, "REBAR");
         dxf += dLine(stSlopeStartX, stY_bot, stSlopeEndX, stTargetTopY, "REBAR");
+        if (isFG1Both) {
+          dxf += dLine(hoopL, stY_bot, stSlopeStartXL, stY_bot, "REBAR");
+          dxf += dLine(stSlopeStartXL, stY_bot, stSlopeEndXL, stTargetTopY, "REBAR");
+        }
       }
     } else {
       const stX = xStemCenter - 10;
-      if (isFG1) {
+      if (isFG1Family) {
         dxf += dLine(stX + 20, stY_top - 10, stX + 15, stY_top, "REBAR");
         dxf += dArc(stX + 15, stY_top - 15, 15, 90, 180, "REBAR");
         dxf += dLine(stX, stY_top - 15, stX, stY_bot + bendR, "REBAR");
@@ -437,6 +483,12 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
 
         dxf += dLine(p3x, p3y, stSlopeEndX + filletDist, stTargetTopY, "REBAR");
         dxf += dLine(stSlopeEndX + filletDist, stTargetTopY, stSlopeEndX + filletDist + 120, stTargetTopY, "REBAR");
+
+        if (isFG1Both) {
+          dxf += dLine(stX + bendR, stY_bot, stSlopeStartXL, stY_bot, "REBAR");
+          dxf += dLine(stSlopeStartXL, stY_bot, stSlopeEndXL, stTargetTopY, "REBAR");
+          dxf += dLine(stSlopeEndXL, stTargetTopY, stSlopeEndXL - 120, stTargetTopY, "REBAR");
+        }
       } else {
         dxf += dLine(stX + 20, stY_top - 10, stX + 15, stY_top, "REBAR");
         dxf += dArc(stX + 15, stY_top - 15, 15, 90, 180, "REBAR");
@@ -463,11 +515,25 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
         dxf += dCircle(hoopR - 12, stY_top - 12 - 38, r2, "REBAR");
       }
     } else {
-      const rTop = b.topSpec.includes('D16') ? r16 : r13;
-      dxf += dCircle(xStemCenter, stY_top - 12, rTop, "REBAR");
-      if (b.topSpec.includes('2段') || b.topSpec.startsWith('2-')) {
-        const rTop2 = b.topSpec.includes('2段D16') ? r16 : rTop;
-        dxf += dCircle(xStemCenter, stY_top - 12 - 38, rTop2, "REBAR");
+      if (b.topSpec && b.topSpec.includes('並列')) {
+        const rTop = b.topSpec.includes('D16') ? r16 : r13;
+        const pL = xOut + 38;
+        const pR = xIn - 38;
+        if (b.topSpec.startsWith('3-')) {
+          dxf += dCircle(pL, stY_top - 12, rTop, "REBAR");
+          dxf += dCircle(xStemCenter, stY_top - 12, rTop, "REBAR");
+          dxf += dCircle(pR, stY_top - 12, rTop, "REBAR");
+        } else {
+          dxf += dCircle(xStemCenter - Math.min(26, (pR - pL) / 2), stY_top - 12, rTop, "REBAR");
+          dxf += dCircle(xStemCenter + Math.min(26, (pR - pL) / 2), stY_top - 12, rTop, "REBAR");
+        }
+      } else {
+        const rTop = (b.topSpec && b.topSpec.startsWith('D13')) ? r13 : (b.topSpec.includes('D16') ? r16 : r13);
+        dxf += dCircle(xStemCenter, stY_top - 12, rTop, "REBAR");
+        if (b.topSpec.includes('2段') || b.topSpec.includes('+') || b.topSpec.startsWith('2-')) {
+          const rTop2 = (b.topSpec.includes('2段D16') || b.topSpec.endsWith('D16')) ? r16 : rTop;
+          dxf += dCircle(xStemCenter, stY_top - 12 - 38, rTop2, "REBAR");
+        }
       }
     }
     const topElbowY = isSlabFlush ? (ySlabTop + 150) : (stY_top + 40);
@@ -487,10 +553,10 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
         dxf += dCircle(hoopR - 12, botBaseY + 38, r2, "REBAR");
       }
       dxf += dCallout(hoopR - 12, botBaseY, xIn + 120, botCalloutY, xIn + 220, `下主筋: ${botLabel} (W)`, false, 50);
-    } else if (isFG1 && !isMatchStem) {
+    } else if (isFG1Family && !isMatchStem) {
       const rBot = b.botSpec.includes('D16') ? r16 : r13;
-      const pL = xStemCenter - 10 + bendR + 8;
-      const pR = Math.max(stSlopeStartX - 15, pL + 40);
+      const pL = isFG1Both ? (xBaseStart + 45) : (xStemCenter - 10 + bendR + 8);
+      const pR = isFG1Both ? (xBaseEnd - 45) : Math.max(stSlopeStartX - 15, pL + 40);
       const pM = (pL + pR) / 2;
       if (b.botSpec.startsWith('3-')) {
         dxf += dCircle(pL, botBaseY, rBot, "REBAR");
@@ -520,7 +586,8 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     }
 
     // 腹筋 (D10@300程度)
-    const webTopLimitY = stY_top - 12 - (b.topSpec && (b.topSpec.includes('2段') || (!isDoubleStem && b.topSpec.startsWith('2-'))) ? 38 : 0);
+    const isTop2Row = b.topSpec && !b.topSpec.includes('並列') && (b.topSpec.includes('2段') || b.topSpec.includes('+') || (!isDoubleStem && b.topSpec.startsWith('2-')));
+    const webTopLimitY = stY_top - 12 - (isTop2Row ? 38 : 0);
     const webBotLimitY = botBaseY + (b.botSpec && (b.botSpec.includes('2段') || b.botSpec.includes('+')) ? 38 : 0);
     const webSpanH = Math.max(webTopLimitY - webBotLimitY, 100);
     const webDivs = Math.max(2, Math.ceil(webSpanH / 300));
@@ -601,6 +668,8 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
       } else {
         dxf += dDim(xOut, yBot - 80, xBaseEnd, yBot - 80, `幅 ${totalBaseW}`, false, -1, 48);
       }
+    } else if (isFG1Both) {
+      dxf += dDim(xBaseStart, yBot - 80, xBaseEnd, yBot - 80, `底盤幅 ${totalBaseW}`, false, -1, 48);
     }
 
     // 基準レベル対比表 & 重心距離dt・有効梁成d算定表 (大型文字対応)

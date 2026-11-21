@@ -115,12 +115,25 @@ export class FoundationCadUI {
       if (el) el.addEventListener('change', (e) => fn(e.target.value, e.target));
     };
 
+    // 符号名編集
+    onInput('beamTitleInput', (val) => {
+      const b = foundationState.getCurrentBeam();
+      if (!b) return;
+      const clean = val.trim();
+      b.title = val;
+      if (clean) b.id = clean;
+      foundationState.autoSave();
+      this.renderTabs();
+      this.draw();
+    });
+
     // 1. 仕様ベース
     onChange('beamBaseSpec', (val) => {
       const b = foundationState.getCurrentBeam();
       b.baseSpec = val;
-      const is250mm = (val === 'FG1') && (b.baseToeWidthType === 'fixed250');
-      b.botSpec = this.updateBotSpecOptions(is250mm, b.stemArrangement === 'double', b.botSpec);
+      const isFG1Family = (val === 'FG1' || val === 'FG1_BOTH');
+      const isWideBase = isFG1Family && (b.baseToeWidthType === 'fixed250' || b.baseToeWidthType === 'fixed300');
+      b.botSpec = this.updateBotSpecOptions(isWideBase, b.stemArrangement === 'double', b.botSpec);
       foundationState.updateCurrentBeamParam('baseSpec', val);
       this.renderTabs();
       this.loadCurrentBeamToInputs();
@@ -129,9 +142,10 @@ export class FoundationCadUI {
     onChange('stemArrangement', (val) => {
       const b = foundationState.getCurrentBeam();
       b.stemArrangement = val;
-      const is250mm = (b.baseSpec === 'FG1') && (b.baseToeWidthType === 'fixed250');
+      const isFG1Family = (b.baseSpec === 'FG1' || b.baseSpec === 'FG1_BOTH');
+      const isWideBase = isFG1Family && (b.baseToeWidthType === 'fixed250' || b.baseToeWidthType === 'fixed300');
       b.topSpec = this.updateTopSpecOptions(val === 'double', b.topSpec);
-      b.botSpec = this.updateBotSpecOptions(is250mm, val === 'double', b.botSpec);
+      b.botSpec = this.updateBotSpecOptions(isWideBase, val === 'double', b.botSpec);
       foundationState.updateCurrentBeamParam('stemArrangement', val);
       this.draw();
     });
@@ -139,8 +153,9 @@ export class FoundationCadUI {
     onChange('baseToeWidthType', (val) => {
       const b = foundationState.getCurrentBeam();
       b.baseToeWidthType = val;
-      const is250mm = (b.baseSpec === 'FG1') && (val === 'fixed250');
-      b.botSpec = this.updateBotSpecOptions(is250mm, b.stemArrangement === 'double', b.botSpec);
+      const isFG1Family = (b.baseSpec === 'FG1' || b.baseSpec === 'FG1_BOTH');
+      const isWideBase = isFG1Family && (val === 'fixed250' || val === 'fixed300');
+      b.botSpec = this.updateBotSpecOptions(isWideBase, b.stemArrangement === 'double', b.botSpec);
       foundationState.updateCurrentBeamParam('baseToeWidthType', val);
       this.renderTabs();
       this.draw();
@@ -201,6 +216,19 @@ export class FoundationCadUI {
       foundationState.updateCurrentBeamParam('levelerT', num);
     });
 
+    onChange('centerLinePos', (val) => {
+      const wrap = document.getElementById('wrapCenterLineOffset');
+      if (wrap) wrap.classList.toggle('hidden', val !== 'custom');
+      foundationState.updateCurrentBeamParam('centerLinePos', val);
+    });
+
+    onInput('centerLineOffset', (val) => {
+      const num = parseInt(val, 10);
+      if (!isNaN(num)) {
+        foundationState.updateCurrentBeamParam('centerLineOffset', num);
+      }
+    });
+
     // 4. 主筋・スターラップ
     onChange('topSpec', (val) => {
       foundationState.updateCurrentBeamParam('topSpec', val);
@@ -238,9 +266,10 @@ export class FoundationCadUI {
     b.stemArrangement = this.updateStemArrangementUI(b.stemW, b.stemArrangement);
     b.slabArrangement = this.updateSlabArrangementUI(b.slabT, b.slabArrangement);
 
-    const is250mm = (b.baseSpec === 'FG1') && (b.baseToeWidthType === 'fixed250');
+    const isFG1Family = (b.baseSpec === 'FG1' || b.baseSpec === 'FG1_BOTH');
+    const isWideBase = isFG1Family && (b.baseToeWidthType === 'fixed250' || b.baseToeWidthType === 'fixed300');
     b.topSpec = this.updateTopSpecOptions(b.stemArrangement === 'double', b.topSpec);
-    b.botSpec = this.updateBotSpecOptions(is250mm, b.stemArrangement === 'double', b.botSpec);
+    b.botSpec = this.updateBotSpecOptions(isWideBase, b.stemArrangement === 'double', b.botSpec);
 
     foundationState.autoSave();
     this.renderTabs();
@@ -305,9 +334,13 @@ export class FoundationCadUI {
       options = [
         { v: '1-D13', t: '1-D13 (1本)' },
         { v: '2-D13', t: '2-D13 (縦2段)' },
+        { v: '2-D13(並列)', t: '2-D13 (横配置・並列2本)' },
+        { v: '3-D13(並列)', t: '3-D13 (横配置・並列3本)' },
         { v: '1-D16', t: '1-D16 (1本)' },
         { v: '2-D16', t: '2-D16 (縦2段)' },
-        { v: 'D13+D16', t: 'D13 + 2段D16' }
+        { v: '2-D16(並列)', t: '2-D16 (横配置・並列2本)' },
+        { v: '3-D16(並列)', t: '3-D16 (横配置・並列3本)' },
+        { v: 'D13+D16', t: 'D13 + 2段D16 (縦2段)' }
       ];
     }
 
@@ -391,7 +424,9 @@ export class FoundationCadUI {
           ? 'bg-blue-600 text-white shadow' 
           : 'text-slate-400 hover:text-white hover:bg-slate-800'
       }`;
-      const typeStr = beam.baseSpec === 'FG1' ? (beam.baseToeWidthType === 'matchStem' ? '底盤同寸' : '底盤250') : '内部';
+      const isFG1Family = (beam.baseSpec === 'FG1' || beam.baseSpec === 'FG1_BOTH');
+      const toeLabel = beam.baseToeWidthType === 'matchStem' ? '底盤同寸' : (beam.baseToeWidthType === 'fixed300' ? '底盤300' : '底盤250');
+      const typeStr = beam.baseSpec === 'FG1_BOTH' ? `両側ハンチ/${toeLabel}` : (isFG1Family ? toeLabel : '内部');
       btn.innerHTML = `<span>${beam.title || beam.id}</span><span class="text-[10px] font-normal opacity-75">(${typeStr})</span>`;
       btn.onclick = () => foundationState.setCurrentBeamIndex(index);
       container.appendChild(btn);
@@ -411,9 +446,14 @@ export class FoundationCadUI {
     const b = foundationState.getCurrentBeam();
     if (!b) return;
 
-    const typeStr = b.baseSpec === 'FG1' ? 'FG1仕様' : 'FG2仕様';
-    const lbl = document.getElementById('lblCurrentSign');
-    if (lbl) lbl.textContent = `${b.title || b.id} (${typeStr})`;
+    const isFG1Family = (b.baseSpec === 'FG1' || b.baseSpec === 'FG1_BOTH');
+    const typeStr = b.baseSpec === 'FG1_BOTH' ? 'FG1両側ハンチ仕様' : (b.baseSpec === 'FG1' ? 'FG1仕様' : 'FG2仕様');
+    const titleInput = document.getElementById('beamTitleInput');
+    if (titleInput && document.activeElement !== titleInput) {
+      titleInput.value = b.title || b.id;
+    }
+    const lblSpec = document.getElementById('lblCurrentSignSpec');
+    if (lblSpec) lblSpec.textContent = `(${typeStr})`;
 
     this.setVal('beamBaseSpec', b.baseSpec || 'FG1');
     this.setVal('baseToeWidthType', b.baseToeWidthType || 'matchStem');
@@ -429,13 +469,17 @@ export class FoundationCadUI {
     this.setVal('embedH', b.embedH !== undefined ? b.embedH : 500);
     this.setVal('glToSlab', b.glToSlab !== undefined ? b.glToSlab : 50);
     this.setVal('levelerT', b.levelerT !== undefined ? b.levelerT : 10);
+    this.setVal('centerLinePos', b.centerLinePos || 'stemCenter');
+    this.setVal('centerLineOffset', b.centerLineOffset !== undefined ? b.centerLineOffset : Math.round((b.stemW || 150) / 2));
+    const wrapCenterOffset = document.getElementById('wrapCenterLineOffset');
+    if (wrapCenterOffset) wrapCenterOffset.classList.toggle('hidden', (b.centerLinePos || 'stemCenter') !== 'custom');
     this.setVal('stirrupBar', b.stirrupBar || 'D10@200');
     this.setVal('incTopStirrup', (b.incTopStirrup !== false).toString());
     this.setVal('incBotStirrup', (b.incBotStirrup !== false).toString());
 
-    const is250mm = (b.baseSpec === 'FG1') && (b.baseToeWidthType === 'fixed250');
+    const isWideBase = isFG1Family && (b.baseToeWidthType === 'fixed250' || b.baseToeWidthType === 'fixed300');
     b.topSpec = this.updateTopSpecOptions(b.stemArrangement === 'double', b.topSpec);
-    b.botSpec = this.updateBotSpecOptions(is250mm, b.stemArrangement === 'double', b.botSpec);
+    b.botSpec = this.updateBotSpecOptions(isWideBase, b.stemArrangement === 'double', b.botSpec);
 
     this.setVal('slabShortBar', foundationState.slabCommon.shortBar);
     this.setVal('slabLongBar', foundationState.slabCommon.longBar);
@@ -447,7 +491,7 @@ export class FoundationCadUI {
     if (txtDiff) txtDiff.textContent = (foundationState.avgGlConfig.diff >= 0 ? '+' : '') + foundationState.avgGlConfig.diff + ' mm';
 
     const wrapToe = document.getElementById('wrapBaseToeWidth');
-    if (wrapToe) wrapToe.style.display = (b.baseSpec === 'FG1') ? 'block' : 'none';
+    if (wrapToe) wrapToe.style.display = (b.baseSpec === 'FG1' || b.baseSpec === 'FG1_BOTH') ? 'block' : 'none';
   }
 
   draw() {

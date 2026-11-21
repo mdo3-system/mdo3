@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>構造計算書 PDF統合・製本ツール | ARCHITREND ZERO 実務マスター受講生限定</title>
+  <title>構造計算実務スイート（PDF製本・設計方針・構造安全証明書・施工結果報告書） | ARCHITREND ZERO 実務マスター受講生限定</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -12,7 +12,8 @@
     rel="stylesheet">
   <link rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
-  <link rel="stylesheet" href="style.css?v=1.1.0">
+  <link rel="stylesheet" href="style.css?v=1.2.0">
+  <link rel="stylesheet" href="seko/seko.css?v=1.0.0">
 
   <!-- PDF.js (解析・プレビュー) & pdf-lib + fontkit (軽量結合・差替・生成) -->
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
@@ -42,15 +43,46 @@
     </div>
   </header>
 
-  <!-- ★ 2大モード切替タブ（受講生限定 計算書作成スイート） -->
+  <!-- 共通：確認申請書PDF 読込・全タブ自動連携バー -->
+  <div class="shared-kakunin-bar" id="sharedKakuninBar">
+    <div class="shared-kakunin-inner">
+      <div class="shared-kakunin-drop" id="sharedKakuninDrop" title="確認申請書PDFをドロップすると、全タブ（表紙・設計方針・構造安全証明書・施工結果報告書）へ物件・建築主・設計者情報を自動反映します">
+        <span class="material-symbols-outlined">upload_file</span>
+        <span>確認申請書PDFを読み込む（全タブ自動流用）</span>
+        <input type="file" id="inputSharedKakuninPdf" accept="application/pdf" hidden>
+      </div>
+      <div class="shared-kakunin-status hidden" id="sharedKakuninStatus"></div>
+      <div class="shared-kakunin-actions">
+        <button type="button" id="btnSharedReapply" class="btn btn-secondary btn-sm hidden">
+          <span class="material-symbols-outlined">sync</span>
+          <span>全タブへ再反映</span>
+        </button>
+        <button type="button" id="btnSharedClear" class="btn btn-ghost btn-sm hidden">
+          <span>クリア</span>
+        </button>
+      </div>
+    </div>
+    <!-- 確認申請書（最優先）と構造計算書の不整合警告バナー -->
+    <div class="shared-mismatch-warning hidden" id="sharedMismatchWarning"></div>
+  </div>
+
+  <!-- ★ 4大モード切替タブ（受講生限定 計算書・申請書類作成スイート） -->
   <div class="mode-switch-bar">
     <button type="button" class="mode-switch-btn active" data-mode="pdf">
       <span class="material-symbols-outlined">picture_as_pdf</span>
-      <span>計算書PDF統合・製本（A3差替・表紙・目次）</span>
+      <span>計算書PDF統合・製本（DocuWorks機能）</span>
     </button>
     <button type="button" class="mode-switch-btn" data-mode="policy">
       <span class="material-symbols-outlined">edit_document</span>
-      <span>構造上の特徴・設計方針 作成（ATコピペ用テキスト）</span>
+      <span>構造上の特徴・設計方針</span>
+    </button>
+    <button type="button" class="mode-switch-btn" data-mode="safety">
+      <span class="material-symbols-outlined">verified_user</span>
+      <span>構造安全証明書</span>
+    </button>
+    <button type="button" class="mode-switch-btn" data-mode="seko">
+      <span class="material-symbols-outlined">assignment_turned_in</span>
+      <span>東京都 施工結果報告書</span>
     </button>
   </div>
 
@@ -921,10 +953,1487 @@
     </div>
   </div><!-- /#modePaneDesignPolicy -->
 
+  <!-- ================= MODE 3: 構造安全証明書（第四号の二書式） ================= -->
+  <div id="modePaneSafetyCert" class="hidden">
+    <div class="sc-container">
+      <div class="info-banner">
+        <span class="material-symbols-outlined">verified_user</span>
+        <div>
+          <strong>第四号の二書式（第十七条の十四の二関係・Ａ４）構造計算によつて建築物の安全性を確かめた旨の証明書</strong>を作成します（誓約書以降のページは出力しません）。<br>
+          上部の<strong>「確認申請書PDFを読み込む」</strong>または計算書A4読込から物件・委託者・建築士情報が自動流用されます。
+        </div>
+      </div>
+
+      <div class="sc-workspace mt-12">
+        <!-- 左カラム：入力フォーム -->
+        <div class="sc-form-col" id="scFormRoot">
+          <!-- 証明日・建築士・建築士事務所 -->
+          <div class="card">
+            <div class="card-head space-between">
+              <h3>1. 証明日・証明者（建築士・建築士事務所）</h3>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnScSaveProfile">
+                <span class="material-symbols-outlined">bookmark_add</span>
+                <span>事務所情報を記憶</span>
+              </button>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>証明日（元号・年）</label>
+                <div style="display:flex; gap:6px;">
+                  <select id="scDateEra" style="width:90px;">
+                    <option value="令和" selected>令和</option>
+                    <option value="平成">平成</option>
+                  </select>
+                  <input type="text" id="scDateYear" placeholder="8">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>月 / 日</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="scDateMonth" placeholder="月">
+                  <input type="text" id="scDateDay" placeholder="日">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="scArchClass">建築士区分</label>
+                <select id="scArchClass">
+                  <option value="一級" selected>一級建築士</option>
+                  <option value="二級">二級建築士</option>
+                  <option value="木造">木造建築士</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>登録（大臣 / 都道府県）</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="scArchPref" value="大臣" placeholder="大臣 / 東京都知事">
+                  <input type="text" id="scArchNum" placeholder="登録番号">
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="scArchName">建築士 氏名</label>
+                <input type="text" id="scArchName" placeholder="例：山田 太郎">
+              </div>
+              <div class="form-group">
+                <label for="scArchAddr">建築士 住所</label>
+                <input type="text" id="scArchAddr" placeholder="住所">
+              </div>
+
+              <div class="form-group">
+                <label for="scOfficeClass">建築士事務所 区分</label>
+                <select id="scOfficeClass">
+                  <option value="一級" selected>一級建築士事務所</option>
+                  <option value="二級">二級建築士事務所</option>
+                  <option value="木造">木造建築士事務所</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>知事登録（都道府県 / 番号）</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="scOfficePref" value="東京都" placeholder="東京都">
+                  <input type="text" id="scOfficeNum" placeholder="登録番号">
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="scOfficeName">事務所名称（任意記載）</label>
+                <input type="text" id="scOfficeName" placeholder="例：〇〇設計事務所">
+              </div>
+              <div class="form-group">
+                <label for="scOfficeTel">電話番号</label>
+                <input type="text" id="scOfficeTel" placeholder="03-0000-0000">
+              </div>
+              <div class="form-group full">
+                <label for="scOfficeAddr">事務所所在地</label>
+                <input type="text" id="scOfficeAddr" placeholder="所在地">
+              </div>
+            </div>
+          </div>
+
+          <!-- 委託者・建築物概要 -->
+          <div class="card mt-12">
+            <div class="card-head"><h3>2. 委託者・建築物の概要</h3></div>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="scOwnerName">委託者 殿</label>
+                <input type="text" id="scOwnerName" placeholder="例：建築主 氏名 または 法人名">
+              </div>
+              <div class="form-group full">
+                <label for="scAddress">建築物の所在地</label>
+                <input type="text" id="scAddress" placeholder="例：東京都〇〇区〇〇 1-2-3">
+              </div>
+              <div class="form-group full">
+                <label for="scNameAndUsage">建築物の名称及び用途</label>
+                <input type="text" id="scNameAndUsage" placeholder="例：（仮称）〇〇邸新築工事（一戸建ての住宅）">
+              </div>
+              <div class="form-group">
+                <label for="scBuildArea">建築面積（㎡）</label>
+                <input type="text" id="scBuildArea" placeholder="例：58.42">
+              </div>
+              <div class="form-group">
+                <label for="scTotalArea">延べ面積（㎡）</label>
+                <input type="text" id="scTotalArea" placeholder="例：105.60">
+              </div>
+              <div class="form-group">
+                <label for="scMaxHeight">1. 最高の高さ（m）</label>
+                <input type="text" id="scMaxHeight" placeholder="例：8.950">
+              </div>
+              <div class="form-group">
+                <label for="scEavesHeight">2. 最高の軒の高さ（m）</label>
+                <input type="text" id="scEavesHeight" placeholder="例：6.420">
+              </div>
+              <div class="form-group">
+                <label>階数（地上 / 地下）</label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <span>地上</span><input type="text" id="scFloorsAbove" value="2" style="width:60px;"><span>階</span>
+                  <span>地下</span><input type="text" id="scFloorsBelow" value="0" style="width:60px;"><span>階</span>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>構造（〇〇造 一部〇〇造）</label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input type="text" id="scStructureMain" value="木" style="width:70px;"><span>造 一部</span>
+                  <input type="text" id="scStructureSub" placeholder="（空欄可）" style="width:90px;"><span>造</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 法20条区分・構造計算の種類・方法・プログラム・備考 -->
+          <div class="card mt-12">
+            <div class="card-head"><h3>3. 建築物の区分・構造計算の種類／方法・プログラム</h3></div>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label>建築物の区分（該当番号を○で囲みます）</label>
+                <div class="sc-radio-list">
+                  <label class="sc-radio-item"><input type="radio" name="scBuildingClass" value="1"><span>1. 法第20条第1項第1号に掲げる建築物</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scBuildingClass" value="2"><span>2. 法第20条第1項第2号に掲げる建築物</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scBuildingClass" value="3" checked><span>3. 法第20条第1項第3号に掲げる建築物</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scBuildingClass" value="4"><span>4. 法第20条第1項第4号に掲げる建築物</span></label>
+                </div>
+              </div>
+
+              <div class="form-group full">
+                <label>別添の構造計算書に係る構造計算の種類</label>
+                <div class="sc-radio-list">
+                  <label class="sc-radio-item"><input type="radio" name="scCalcType" value="1"><span>1. 令第81条第1項に定める基準に従つた構造計算</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scCalcType" value="2"><span>2. 令第81条第2項第1号イに規定する構造計算</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scCalcType" value="3"><span>3. 令第81条第2項第1号ロに規定する構造計算</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scCalcType" value="4"><span>4. 令第81条第2項第2号イに規定する構造計算</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scCalcType" value="5" checked><span>5. 令第81条第3項に定める基準に従った構造計算（ルート1等）</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scCalcType" value="6"><span>6. その他</span></label>
+                  <input type="text" id="scCalcTypeOther" placeholder="6「その他」の場合の具体的な構造計算の方法">
+                </div>
+              </div>
+
+              <div class="form-group full">
+                <label>別添の構造計算書に係る構造計算の方法</label>
+                <div class="sc-radio-list">
+                  <label class="sc-radio-item"><input type="radio" name="scCalcMethod" value="1" checked><span>1. 国土交通大臣が定めた方法によるもの</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scCalcMethod" value="2"><span>2. 国土交通大臣の認定を受けたプログラムによるもの</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scCalcMethod" value=""><span>（選択なし：種類で1または6を選択した場合）</span></label>
+                </div>
+              </div>
+
+              <div class="form-group full">
+                <label for="scProgName">当該構造計算に用いたプログラム 1. 名称</label>
+                <input type="text" id="scProgName" value="ARCHITREND ZERO Ver12 木造構造計算">
+              </div>
+              <div class="form-group">
+                <label>2. 国土交通大臣の認定</label>
+                <div style="display:flex; gap:14px; padding-top:6px;">
+                  <label class="sc-radio-item"><input type="radio" name="scProgCert" value="有"><span>有</span></label>
+                  <label class="sc-radio-item"><input type="radio" name="scProgCert" value="無" checked><span>無</span></label>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="scProgCertNo">3. 認定番号</label>
+                <input type="text" id="scProgCertNo" placeholder="（認定有の場合）">
+              </div>
+
+              <div class="form-group full">
+                <label for="scRemarks">備考（記入注意8の定型文挿入可）</label>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnScNote1">+ 部分安全確認(8①)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnScNote2">+ 他建築士計算(8②)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnScNote3">+ 型式適合認定(8③)</button>
+                </div>
+                <textarea id="scRemarks" rows="3" placeholder="特記事項があれば入力"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右カラム：リアルタイムA4プレビュー＆出力 -->
+        <aside class="card sc-preview-panel">
+          <div class="card-head space-between">
+            <h3>A4 プレビュー（第四号の二書式）</h3>
+            <span class="tag tag-primary">1ページのみ出力</span>
+          </div>
+          <div class="policy-action-row">
+            <button type="button" class="btn btn-success" id="btnScDownloadPdf">
+              <span class="material-symbols-outlined">picture_as_pdf</span>
+              <span>PDFダウンロード</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnScPrint">
+              <span class="material-symbols-outlined">print</span>
+              <span>印刷 / PDF保存</span>
+            </button>
+          </div>
+          <div id="scToast" class="policy-toast hidden"></div>
+
+          <div class="sc-paper-wrap mt-12">
+            <div class="sc-sheet" id="scPreviewSheet">
+              <div class="sc-form-no">第四号の二書式（第十七条の十四の二関係）（Ａ４）</div>
+              <div class="sc-outer-box">
+                <div class="sc-header-block">
+                  <div class="sc-title">構造計算によつて建築物の安全性を確かめた旨の証明書</div>
+                  <div class="sc-lead">建築士法第20条第2項の規定により、別添の構造計算書によつて下記の建築物の安全性を確かめたことを証明します。</div>
+                  <div class="sc-signer-block">
+                    <div class="sc-signer-date" id="pvScDate">令和 8 年 1 月 1 日</div>
+                    <div>（ <span id="pvScArchClass">一級</span> ）建築士　（ <span id="pvScArchPref">大臣</span> ）登録第 <span id="pvScArchNum"></span> 号</div>
+                    <div>住所　<span id="pvScArchAddr"></span></div>
+                    <div class="sc-signer-row"><span>氏名　<span id="pvScArchName"></span></span><span>印</span></div>
+                    <div>（ <span id="pvScOfficeClass">一級</span> ）建築士事務所　（ <span id="pvScOfficePref">東京都</span> ）知事登録第 <span id="pvScOfficeNum"></span> 号 <span id="pvScOfficeName"></span></div>
+                    <div>所在地　<span id="pvScOfficeAddr"></span></div>
+                    <div>電話　<span id="pvScOfficeTel"></span></div>
+                  </div>
+                  <div class="sc-owner-line">委託者　<span id="pvScOwnerName"></span>　殿</div>
+                </div>
+                <table class="sc-table">
+                  <tr><th>建築物の所在地</th><td id="pvScAddress"></td></tr>
+                  <tr><th>建築物の名称及び用途</th><td id="pvScNameAndUsage"></td></tr>
+                  <tr><th>建築面積</th><td><span id="pvScBuildArea"></span> ㎡</td></tr>
+                  <tr><th>延べ面積</th><td><span id="pvScTotalArea"></span> ㎡</td></tr>
+                  <tr>
+                    <th>高さ</th>
+                    <td>
+                      <div>1　最高の高さ　　　<span id="pvScMaxHeight"></span> ｍ</div>
+                      <div>2　最高の軒の高さ　<span id="pvScEavesHeight"></span> ｍ</div>
+                    </td>
+                  </tr>
+                  <tr><th>階数</th><td>地上 <span id="pvScFloorsAbove"></span> 階　　地下 <span id="pvScFloorsBelow"></span> 階</td></tr>
+                  <tr><th>構造</th><td><span id="pvScStructMain"></span> 造　　一部 <span id="pvScStructSub"></span> 造</td></tr>
+                  <tr>
+                    <th>建築物の区分</th>
+                    <td>
+                      <div><span class="sc-num" id="pvScBldCls1">1</span>建築基準法（以下「法」という。）第20条第1号に掲げる建築物</div>
+                      <div><span class="sc-num" id="pvScBldCls2">2</span>法第20条第2号に掲げる建築物</div>
+                      <div><span class="sc-num sc-circled" id="pvScBldCls3">3</span>法第20条第3号に掲げる建築物</div>
+                      <div><span class="sc-num" id="pvScBldCls4">4</span>法第20条第4号に掲げる建築物</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>別添の構造計算書に係る構造計算の種類</th>
+                    <td>
+                      <div><span class="sc-num" id="pvScCalcType1">1</span>建築基準法施行令（以下「令」という。）第81条第1項に定める基準に従つた構造計算</div>
+                      <div><span class="sc-num" id="pvScCalcType2">2</span>令第81条第2項第1号イに規定する構造計算</div>
+                      <div><span class="sc-num" id="pvScCalcType3">3</span>令第81条第2項第1号ロに規定する構造計算</div>
+                      <div><span class="sc-num" id="pvScCalcType4">4</span>令第81条第2項第2号イに規定する構造計算</div>
+                      <div><span class="sc-num sc-circled" id="pvScCalcType5">5</span>令第81条第3項に定める基準に従った構造計算</div>
+                      <div><span class="sc-num" id="pvScCalcType6">6</span>その他（ <span id="pvScCalcTypeOther"></span> ）</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>別添の構造計算書に係る構造計算の方法</th>
+                    <td>
+                      <div><span class="sc-num sc-circled" id="pvScCalcMethod1">1</span>国土交通大臣が定めた方法によるもの</div>
+                      <div><span class="sc-num" id="pvScCalcMethod2">2</span>国土交通大臣の認定を受けたプログラムによるもの</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>当該構造計算に用いたプログラム</th>
+                    <td>
+                      <div>1　名称（ <span id="pvScProgName"></span> ）</div>
+                      <div>2　国土交通大臣の認定　　<span id="pvScProgCertYes">□有</span>　　<span id="pvScProgCertNo">☑無</span></div>
+                      <div>3　認定番号（ <span id="pvScProgCertNoTxt"></span> ）</div>
+                    </td>
+                  </tr>
+                  <tr><th>備考</th><td><div class="sc-remarks-cell" id="pvScRemarks"></div></td></tr>
+                </table>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div><!-- /#modePaneSafetyCert -->
+
+  <!-- ================= MODE 4: 東京都 施工結果報告書 ================= -->
+  <div id="modePaneSeko" class="hidden">
+    <!-- 非表示ファイルインプット (JSON用) -->
+    <input type="file" id="jsonFileInput" accept="application/json,.json" style="display: none;">
+
+    <!-- 固定ツールバー (data-action統合) -->
+    <div class="seko-toolbar no-print">
+        <div class="toolbar-title">
+            <span>📋 施工結果報告書</span>
+            <span class="version-badge">v4.2</span>
+        </div>
+        <div class="toolbar-buttons">
+            <!-- ドラッグモード ＆ ズーム切り替え -->
+            <button id="btnDragToggle" class="btn-drag-toggle" data-action="toggle-drag">🖱️ ドラッグ位置調整 (OFF)</button>
+            <select id="selectZoom" class="toolbar-select" data-action="zoom-change">
+                <option value="100%">🔍 100%</option>
+                <option value="125%">🔍 125% (拡大)</option>
+                <option value="150%">🔍 150% (拡大)</option>
+                <option value="200%">🔍 200% (拡大)</option>
+            </select>
+
+            <!-- 3面 選択式縦揃えグループ -->
+            <div class="toolbar-group">
+                <select id="selectAlignP3" class="toolbar-select">
+                    <option value="all">【全選択】3面すべて揃える</option>
+                    <option value="tree">樹種欄 (テキスト)</option>
+                    <option value="chg">変更の有無 (丸囲み)</option>
+                    <option value="fit">適・否 (丸囲み)</option>
+                </select>
+                <button class="btn-align-action" data-action="align-p3-exec">📐 3面揃え実行</button>
+            </div>
+
+            <!-- 4面 選択式縦揃えグループ -->
+            <div class="toolbar-group">
+                <select id="selectAlignP4" class="toolbar-select">
+                    <option value="all">【全選択】4面すべて揃える</option>
+                    <option value="spec">規格・製品名 (テキスト)</option>
+                    <option value="buwi">部位 (丸囲み)</option>
+                    <option value="method">確認方法 (A+C/C)</option>
+                </select>
+                <button class="btn-align-action" data-action="align-p4-exec">📐 4面揃え実行</button>
+            </div>
+
+            <button class="btn-guide-toggle" data-action="toggle-guides">🔴 赤枠</button>
+            <button class="btn-json-export" data-action="json-export">💾 JSON保存</button>
+            <button class="btn-json-import" data-action="json-import-trigger">📂 JSON読込</button>
+            <button class="btn-modal-open" data-action="modal-open">📝 案件データ入力</button>
+            <button class="btn-print" data-action="print-page">🖨️ PDF保存 / 印刷</button>
+        </div>
+    </div>
+
+    <!-- 8ページ分 A4コンテナ構造 -->
+    <div class="seko-pages-container">
+        <!-- PAGE 1 -->
+        <div id="page1" class="a4-page">
+            <div class="L p1-report-type-box circle-box-title" data-id="p1_report_type_box"></div>
+            <div class="L p1-date-era" data-id="p1_date_era" data-field="p1_date_era">令和8</div>
+            <div class="L p1-date-month" data-id="p1_date_month" data-field="p1_date_month">6</div>
+            <div class="L p1-date-day" data-id="p1_date_day" data-field="p1_date_day">1</div>
+            <div class="L p1-client-line1" data-id="p1_client_line1" data-field="p1_client_line1">UDI確認検査株式会社</div>
+            <div class="L p1-client-line2" data-id="p1_client_line2" data-field="p1_client_line2">代表取締役社長 柿沼繁範 殿</div>
+
+            <div class="L p1-kanri-addr" data-id="p1_kanri_addr" data-field="p1_kanri_addr">埼玉県鶴ヶ島市町屋176番地5</div>
+            <div class="L p1-kanri-tel1" data-id="p1_kanri_tel1" data-field="p1_kanri_tel1">049</div>
+            <div class="L p1-kanri-tel2" data-id="p1_kanri_tel2" data-field="p1_kanri_tel2">271</div>
+            <div class="L p1-kanri-tel3" data-id="p1_kanri_tel3" data-field="p1_kanri_tel3">2350</div>
+            <div class="L p1-kanri-company" data-id="p1_kanri_company" data-field="p1_kanri_company">すまいる設計</div>
+            <div class="L p1-kanri-office-type" data-id="p1_kanri_office_type" data-field="p1_kanri_office_type">二級</div>
+            <div class="L p1-kanri-office-pref" data-id="p1_kanri_office_pref" data-field="p1_kanri_office_pref">埼玉県</div>
+            <div class="L p1-kanri-office-num" data-id="p1_kanri_office_num" data-field="p1_kanri_office_num">10278</div>
+            <div class="L p1-kanri-name" data-id="p1_kanri_name" data-field="p1_kanri_name">菅原 功樹</div>
+            <div class="L p1-kanri-person-type" data-id="p1_kanri_person_type" data-field="p1_kanri_person_type">二級</div>
+            <div class="L p1-kanri-person-pref" data-id="p1_kanri_person_pref" data-field="p1_kanri_person_pref">埼玉県</div>
+            <div class="L p1-kanri-person-num" data-id="p1_kanri_person_num" data-field="p1_kanri_person_num">25458</div>
+
+            <div class="L p1-seiko-addr" data-id="p1_seiko_addr" data-field="p1_seiko_addr">東京都足立区加平3-6-6</div>
+            <div class="L p1-seiko-tel1" data-id="p1_seiko_tel1" data-field="p1_seiko_tel1">03</div>
+            <div class="L p1-seiko-tel2" data-id="p1_seiko_tel2" data-field="p1_seiko_tel2">3605</div>
+            <div class="L p1-seiko-tel3" data-id="p1_seiko_tel3" data-field="p1_seiko_tel3">6340</div>
+            <div class="L p1-seiko-company" data-id="p1_seiko_company" data-field="p1_seiko_company">株式会社木村工務店</div>
+            <div class="L p1-seiko-perm-num" data-id="p1_seiko_perm_num" data-field="p1_seiko_perm_num">88970</div>
+            <div class="L p1-seiko-name" data-id="p1_seiko_name" data-field="p1_seiko_name">木村 敦</div>
+
+            <div class="L p1-hinshitsu-name" data-id="p1_hinshitsu_name" data-field="p1_hinshitsu_name">木村 敦</div>
+            <div class="L p1-hinshitsu-tel1" data-id="p1_hinshitsu_tel1" data-field="p1_hinshitsu_tel1">03</div>
+            <div class="L p1-hinshitsu-tel2" data-id="p1_hinshitsu_tel2" data-field="p1_hinshitsu_tel2">3605</div>
+            <div class="L p1-hinshitsu-tel3" data-id="p1_hinshitsu_tel3" data-field="p1_hinshitsu_tel3">6340</div>
+
+            <div class="L p1-owner-addr" data-id="p1_owner_addr" data-field="p1_owner_addr">東京都足立区千住桜木2-17-1-506</div>
+            <div class="L p1-owner-tel1" data-id="p1_owner_tel1" data-field="p1_owner_tel1">090</div>
+            <div class="L p1-owner-tel2" data-id="p1_owner_tel2" data-field="p1_owner_tel2">1855</div>
+            <div class="L p1-owner-tel3" data-id="p1_owner_tel3" data-field="p1_owner_tel3">8375</div>
+            <div class="L p1-owner-company" data-id="p1_owner_company" data-field="p1_owner_company"></div>
+            <div class="L p1-owner-name" data-id="p1_owner_name" data-field="p1_owner_name">佐々木 翔太朗</div>
+
+            <div class="L p1-uketsuke-era" data-id="p1_uketsuke_era" data-field="p1_uketsuke_era">令和8</div>
+            <div class="L p1-uketsuke-month" data-id="p1_uketsuke_month" data-field="p1_uketsuke_month">6</div>
+            <div class="L p1-uketsuke-day" data-id="p1_uketsuke_day" data-field="p1_uketsuke_day">1</div>
+            <div class="L p1-uketsuke-no-code" data-id="p1_uketsuke_no_code" data-field="p1_uketsuke_no_code">25ＵＤＩ1Ｔ建</div>
+            <div class="L p1-uketsuke-no-num" data-id="p1_uketsuke_no_num" data-field="p1_uketsuke_no_num">05098</div>
+
+            <div class="L p1-site-name" data-id="p1_site_name" data-field="p1_site_name">（仮称）足立区栗原三丁目PJ</div>
+            <div class="L p1-site-loc" data-id="p1_site_loc" data-field="p1_site_loc">足立区栗原三丁目584番10</div>
+            <div class="L p1-work-type-box circle-box-only" data-id="p1_work_type_box"></div>
+
+            <div class="L p1-struc-des-name" data-id="p1_struc_des_name" data-field="p1_struc_des_name">菅原 功樹</div>
+            <div class="L p1-struc-des-comp" data-id="p1_struc_des_comp" data-field="p1_struc_des_comp">すまいる設計</div>
+            <div class="L p1-struc-des-tel1" data-id="p1_struc_des_tel1" data-field="p1_struc_des_tel1">03</div>
+            <div class="L p1-struc-des-tel2" data-id="p1_struc_des_tel2" data-field="p1_struc_des_tel2">3605</div>
+            <div class="L p1-struc-des-tel3" data-id="p1_struc_des_tel3" data-field="p1_struc_des_tel3">6340</div>
+
+            <div class="L p1-agent-name" data-id="p1_agent_name" data-field="p1_agent_name">木村 敦</div>
+            <div class="L p1-agent-office" data-id="p1_agent_office" data-field="p1_agent_office">株式会社木村工務店</div>
+            <div class="L p1-agent-tel1" data-id="p1_agent_tel1" data-field="p1_agent_tel1">049</div>
+            <div class="L p1-agent-tel2" data-id="p1_agent_tel2" data-field="p1_agent_tel2">271</div>
+            <div class="L p1-agent-tel3" data-id="p1_agent_tel3" data-field="p1_agent_tel3">2350</div>
+
+            <div class="L p1-floors-3" data-id="p1_floors_3" data-field="p1_floors_3">3</div>
+            <div class="L p1-floors-0" data-id="p1_floors_0" data-field="p1_floors_0"></div>
+            <div class="L p1-area-build" data-id="p1_area_build" data-field="p1_area_build">42.78</div>
+            <div class="L p1-area-total" data-id="p1_area_total" data-field="p1_area_total">113.21</div>
+
+            <div class="L p1-structure-box circle-box-only" data-id="p1_structure_box"></div>
+
+            <div class="L p1-height-noki" data-id="p1_height_noki" data-field="p1_height_noki">8.420</div>
+            <div class="L p1-height-max" data-id="p1_height_max" data-field="p1_height_max">9.640</div>
+
+            <div class="L p1-kakunin-kikan" data-id="p1_kakunin_kikan" data-field="p1_kakunin_kikan">UDI確認検査株式会社</div>
+            <div class="L p1-kakunin-era" data-id="p1_kakunin_era" data-field="p1_kakunin_era">令和8</div>
+            <div class="L p1-kakunin-month" data-id="p1_kakunin_month" data-field="p1_kakunin_month">3</div>
+            <div class="L p1-kakunin-day" data-id="p1_kakunin_day" data-field="p1_kakunin_day">17</div>
+            <div class="L p1-kakunin-no-code" data-id="p1_kakunin_no_code" data-field="p1_kakunin_no_code">25ＵＤＩ1Ｔ建</div>
+            <div class="L p1-kakunin-no-num" data-id="p1_kakunin_no_num" data-field="p1_kakunin_no_num">05098</div>
+
+            <div class="L p1-change-era" data-id="p1_change_era" data-field="p1_change_era"></div>
+            <div class="L p1-change-month" data-id="p1_change_month" data-field="p1_change_month"></div>
+            <div class="L p1-change-day" data-id="p1_change_day" data-field="p1_change_day"></div>
+            <div class="L p1-change-no-code" data-id="p1_change_no_code" data-field="p1_change_no_code"></div>
+            <div class="L p1-change-no-num" data-id="p1_change_no_num" data-field="p1_change_no_num"></div>
+
+            <div class="L p1-route-x" data-id="p1_route_x" data-field="p1_route_x">1</div>
+            <div class="L p1-route-y" data-id="p1_route_y" data-field="p1_route_y">1</div>
+            <div class="L p1-biko" data-id="p1_biko" data-field="p1_biko"></div>
+        </div>
+
+        <!-- PAGE 2 -->
+        <div id="page2" class="a4-page">
+            <div class="L p2-cls" data-id="p2_cls" data-field="p2_cls">二級</div>
+            <div class="L p2-num" data-id="p2_num" data-field="p2_num">25458</div>
+            <div class="L p2-name" data-id="p2_name" data-field="p2_name">菅原 功樹</div>
+            <div class="L p2-org" data-id="p2_org" data-field="p2_org"></div>
+            <div class="L p2-focus" data-id="p2_focus" data-field="p2_focus">構造スリット・軸組配置状態・接合金物等取付状況の網羅的確認</div>
+            <div class="L p2-instruct" data-id="p2_instruct" data-field="p2_instruct">特になし（施工計画書及び設計図書に基づき適正に施工されていることを確認）</div>
+            <div class="L p2-opinion" data-id="p2_opinion" data-field="p2_opinion">設計図書、関係法令、各種木造技術基準に適合し、計画通り極めて良好に施工されていることを確認した。</div>
+        </div>
+
+        <!-- PAGE 3 -->
+        <div id="page3" class="a4-page">
+            <div class="L p3-dodai1-tree" data-id="p3_dodai1_tree" data-field="p3_dodai1_tree">ヒノキ</div>
+            <div class="L p3-dodai1-mat" data-id="p3_dodai1_mat" data-field="p3_dodai1_mat">製材</div>
+            <div class="L p3-dodai1-spec1" data-id="p3_dodai1_spec1" data-field="p3_dodai1_spec1">JAS規格品</div>
+            <div class="L p3-dodai1-spec2" data-id="p3_dodai1_spec2" data-field="p3_dodai1_spec2"></div>
+            <div class="L p3-dodai1-spec-box circle-ellipse-small" data-id="p3_dodai1_spec_box"></div>
+            <div class="L p3-dodai1-chg-box circle-ellipse-small" data-id="p3_dodai1_chg_box"></div>
+            <div class="L p3-dodai1-fit-box circle-ellipse-small" data-id="p3_dodai1_fit_box"></div>
+
+            <div class="L p3-dodai2-tree" data-id="p3_dodai2_tree" data-field="p3_dodai2_tree"></div>
+            <div class="L p3-dodai2-mat" data-id="p3_dodai2_mat" data-field="p3_dodai2_mat"></div>
+            <div class="L p3-dodai2-spec1" data-id="p3_dodai2_spec1" data-field="p3_dodai2_spec1"></div>
+            <div class="L p3-dodai2-spec2" data-id="p3_dodai2_spec2" data-field="p3_dodai2_spec2"></div>
+            <div class="L p3-dodai2-spec-box circle-ellipse-small" data-id="p3_dodai2_spec_box"></div>
+            <div class="L p3-dodai2-chg-box circle-ellipse-small" data-id="p3_dodai2_chg_box"></div>
+            <div class="L p3-dodai2-fit-box circle-ellipse-small" data-id="p3_dodai2_fit_box"></div>
+
+            <div class="L p3-hashira1-tree" data-id="p3_hashira1_tree" data-field="p3_hashira1_tree">杉</div>
+            <div class="L p3-hashira1-mat" data-id="p3_hashira1_mat" data-field="p3_hashira1_mat">同一等級構成集成柱</div>
+            <div class="L p3-hashira1-spec1" data-id="p3_hashira1_spec1" data-field="p3_hashira1_spec1">E65</div>
+            <div class="L p3-hashira1-spec2" data-id="p3_hashira1_spec2" data-field="p3_hashira1_spec2">F255</div>
+            <div class="L p3-hashira1-spec-box circle-ellipse-small" data-id="p3_hashira1_spec_box"></div>
+            <div class="L p3-hashira1-chg-box circle-ellipse-small" data-id="p3_hashira1_chg_box"></div>
+            <div class="L p3-hashira1-fit-box circle-ellipse-small" data-id="p3_hashira1_fit_box"></div>
+
+            <div class="L p3-hashira2-tree" data-id="p3_hashira2_tree" data-field="p3_hashira2_tree"></div>
+            <div class="L p3-hashira2-mat" data-id="p3_hashira2_mat" data-field="p3_hashira2_mat"></div>
+            <div class="L p3-hashira2-spec1" data-id="p3_hashira2_spec1" data-field="p3_hashira2_spec1"></div>
+            <div class="L p3-hashira2-spec2" data-id="p3_hashira2_spec2" data-field="p3_hashira2_spec2"></div>
+            <div class="L p3-hashira2-spec-box circle-ellipse-small" data-id="p3_hashira2_spec_box"></div>
+            <div class="L p3-hashira2-chg-box circle-ellipse-small" data-id="p3_hashira2_chg_box"></div>
+            <div class="L p3-hashira2-fit-box circle-ellipse-small" data-id="p3_hashira2_fit_box"></div>
+
+            <div class="L p3-hashira3-tree" data-id="p3_hashira3_tree" data-field="p3_hashira3_tree"></div>
+            <div class="L p3-hashira3-mat" data-id="p3_hashira3_mat" data-field="p3_hashira3_mat"></div>
+            <div class="L p3-hashira3-spec1" data-id="p3_hashira3_spec1" data-field="p3_hashira3_spec1"></div>
+            <div class="L p3-hashira3-spec2" data-id="p3_hashira3_spec2" data-field="p3_hashira3_spec2"></div>
+            <div class="L p3-hashira3-spec-box circle-ellipse-small" data-id="p3_hashira3_spec_box"></div>
+            <div class="L p3-hashira3-chg-box circle-ellipse-small" data-id="p3_hashira3_chg_box"></div>
+            <div class="L p3-hashira3-fit-box circle-ellipse-small" data-id="p3_hashira3_fit_box"></div>
+
+            <div class="L p3-beam1-tree" data-id="p3_beam1_tree" data-field="p3_beam1_tree">ベイマツ</div>
+            <div class="L p3-beam1-mat" data-id="p3_beam1_mat" data-field="p3_beam1_mat">製材</div>
+            <div class="L p3-beam1-spec1" data-id="p3_beam1_spec1" data-field="p3_beam1_spec1">JAS規格品</div>
+            <div class="L p3-beam1-spec2" data-id="p3_beam1_spec2" data-field="p3_beam1_spec2"></div>
+            <div class="L p3-beam1-spec-box circle-ellipse-small" data-id="p3_beam1_spec_box"></div>
+            <div class="L p3-beam1-chg-box circle-ellipse-small" data-id="p3_beam1_chg_box"></div>
+            <div class="L p3-beam1-fit-box circle-ellipse-small" data-id="p3_beam1_fit_box"></div>
+
+            <div class="L p3-beam2-tree" data-id="p3_beam2_tree" data-field="p3_beam2_tree">RW</div>
+            <div class="L p3-beam2-mat" data-id="p3_beam2_mat" data-field="p3_beam2_mat">対象異等級構成集成材</div>
+            <div class="L p3-beam2-spec1" data-id="p3_beam2_spec1" data-field="p3_beam2_spec1">E105</div>
+            <div class="L p3-beam2-spec2" data-id="p3_beam2_spec2" data-field="p3_beam2_spec2">F300</div>
+            <div class="L p3-beam2-spec-box circle-ellipse-small" data-id="p3_beam2_spec_box"></div>
+            <div class="L p3-beam2-chg-box circle-ellipse-small" data-id="p3_beam2_chg_box"></div>
+            <div class="L p3-beam2-fit-box circle-ellipse-small" data-id="p3_beam2_fit_box"></div>
+
+            <div class="L p3-beam3-tree" data-id="p3_beam3_tree" data-field="p3_beam3_tree">ベイマツ</div>
+            <div class="L p3-beam3-mat" data-id="p3_beam3_mat" data-field="p3_beam3_mat">対象異等級構成集成材</div>
+            <div class="L p3-beam3-spec1" data-id="p3_beam3_spec1" data-field="p3_beam3_spec1">E135</div>
+            <div class="L p3-beam3-spec2" data-id="p3_beam3_spec2" data-field="p3_beam3_spec2">F375</div>
+            <div class="L p3-beam3-spec-box circle-ellipse-small" data-id="p3_beam3_spec_box"></div>
+            <div class="L p3-beam3-chg-box circle-ellipse-small" data-id="p3_beam3_chg_box"></div>
+            <div class="L p3-beam3-fit-box circle-ellipse-small" data-id="p3_beam3_fit_box"></div>
+
+            <div class="L p3-other1-tree" data-id="p3_other1_tree" data-field="p3_other1_tree"></div>
+            <div class="L p3-other1-mat" data-id="p3_other1_mat" data-field="p3_other1_mat"></div>
+            <div class="L p3-other1-spec1" data-id="p3_other1_spec1" data-field="p3_other1_spec1"></div>
+            <div class="L p3-other1-spec2" data-id="p3_other1_spec2" data-field="p3_other1_spec2"></div>
+            <div class="L p3-other1-spec-box circle-ellipse-small" data-id="p3_other1_spec_box"></div>
+            <div class="L p3-other1-chg-box circle-ellipse-small" data-id="p3_other1_chg_box"></div>
+            <div class="L p3-other1-fit-box circle-ellipse-small" data-id="p3_other1_fit_box"></div>
+
+            <div class="L p3-other2-tree" data-id="p3_other2_tree" data-field="p3_other2_tree"></div>
+            <div class="L p3-other2-mat" data-id="p3_other2_mat" data-field="p3_other2_mat"></div>
+            <div class="L p3-other2-spec1" data-id="p3_other2_spec1" data-field="p3_other2_spec1"></div>
+            <div class="L p3-other2-spec2" data-id="p3_other2_spec2" data-field="p3_other2_spec2"></div>
+            <div class="L p3-other2-spec-box circle-ellipse-small" data-id="p3_other2_spec_box"></div>
+            <div class="L p3-other2-chg-box circle-ellipse-small" data-id="p3_other2_chg_box"></div>
+            <div class="L p3-other2-fit-box circle-ellipse-small" data-id="p3_other2_fit_box"></div>
+
+            <div class="L p3-board1-tree" data-id="p3_board1_tree" data-field="p3_board1_tree">構造用合板</div>
+            <div class="L p3-board1-mat" data-id="p3_board1_mat" data-field="p3_board1_mat">構造用単板積層材</div>
+            <div class="L p3-board1-spec1" data-id="p3_board1_spec1" data-field="p3_board1_spec1">9mm</div>
+            <div class="L p3-board1-spec2" data-id="p3_board1_spec2" data-field="p3_board1_spec2">24mm</div>
+            <div class="L p3-board1-spec-box circle-ellipse-small" data-id="p3_board1_spec_box"></div>
+            <div class="L p3-board1-chg-box circle-ellipse-small" data-id="p3_board1_chg_box"></div>
+            <div class="L p3-board1-fit-box circle-ellipse-small" data-id="p3_board1_fit_box"></div>
+
+            <div class="L p3-board2-tree" data-id="p3_board2_tree" data-field="p3_board2_tree"></div>
+            <div class="L p3-board2-mat" data-id="p3_board2_mat" data-field="p3_board2_mat"></div>
+            <div class="L p3-board2-spec1" data-id="p3_board2_spec1" data-field="p3_board2_spec1"></div>
+            <div class="L p3-board2-spec2" data-id="p3_board2_spec2" data-field="p3_board2_spec2"></div>
+            <div class="L p3-board2-spec-box circle-ellipse-small" data-id="p3_board2_spec_box"></div>
+            <div class="L p3-board2-chg-box circle-ellipse-small" data-id="p3_board2_chg_box"></div>
+            <div class="L p3-board2-fit-box circle-ellipse-small" data-id="p3_board2_fit_box"></div>
+
+            <div class="L p3-opinion" data-id="p3_opinion" data-field="p3_opinion">設計図書、関係法令及び各種木造技術基準に適合</div>
+        </div>
+
+        <!-- PAGE 4 -->
+        <div id="page4" class="a4-page">
+            <!-- 17項目の金物（部位は下地文字の上の丸囲みボックス） -->
+            <div class="L p4-hd-no" data-id="p4_hd_no" data-field="p4_hd_no"></div>
+            <div class="L p4-hd-spec" data-id="p4_hd_spec" data-field="p4_hd_spec">同等品</div>
+            <div class="L p4-hd-buwi-box circle-ellipse-small" data-id="p4_hd_buwi_box" style="top:25.5mm; left:82.0mm;"></div>
+
+            <div class="L p4-hd2-no" data-id="p4_hd2_no" data-field="p4_hd2_no"></div>
+            <div class="L p4-hd2-spec" data-id="p4_hd2_spec" data-field="p4_hd2_spec">同等品</div>
+            <div class="L p4-hd2-buwi-box circle-ellipse-small" data-id="p4_hd2_buwi_box" style="top:30.0mm; left:82.0mm;"></div>
+
+            <div class="L p4-tanZ-no" data-id="p4_tanZ_no" data-field="p4_tanZ_no"></div>
+            <div class="L p4-tanZ-spec" data-id="p4_tanZ_spec" data-field="p4_tanZ_spec">同等品</div>
+            <div class="L p4-tanZ-buwi-box circle-ellipse-small" data-id="p4_tanZ_buwi_box" style="top:34.5mm; left:87.5mm;"></div>
+
+            <div class="L p4-hira-no" data-id="p4_hira_no" data-field="p4_hira_no"></div>
+            <div class="L p4-hira-spec" data-id="p4_hira_spec" data-field="p4_hira_spec">同等品</div>
+            <div class="L p4-hira-buwi-box circle-ellipse-small" data-id="p4_hira_buwi_box" style="top:39.0mm; left:87.5mm;"></div>
+
+            <div class="L p4-kane-no" data-id="p4_kane_no" data-field="p4_kane_no"></div>
+            <div class="L p4-kane-spec" data-id="p4_kane_spec" data-field="p4_kane_spec">同等品</div>
+            <div class="L p4-kane-buwi-box circle-ellipse-small" data-id="p4_kane_buwi_box" style="top:43.5mm; left:87.5mm;"></div>
+
+            <div class="L p4-hineri-no" data-id="p4_hineri_no" data-field="p4_hineri_no"></div>
+            <div class="L p4-hineri-spec" data-id="p4_hineri_spec" data-field="p4_hineri_spec">同等品</div>
+            <div class="L p4-hineri-buwi-box circle-ellipse-small" data-id="p4_hineri_buwi_box" style="top:48.0mm; left:87.5mm;"></div>
+
+            <div class="L p4-orimagari-no" data-id="p4_orimagari_no" data-field="p4_orimagari_no"></div>
+            <div class="L p4-orimagari-spec" data-id="p4_orimagari_spec" data-field="p4_orimagari_spec">同等品</div>
+            <div class="L p4-orimagari-buwi-box circle-ellipse-small" data-id="p4_orimagari_buwi_box" style="top:52.5mm; left:87.5mm;"></div>
+
+            <div class="L p4-kura-no" data-id="p4_kura_no" data-field="p4_kura_no"></div>
+            <div class="L p4-kura-spec" data-id="p4_kura_spec" data-field="p4_kura_spec"></div>
+            <div class="L p4-kura-buwi-box circle-ellipse-small" data-id="p4_kura_buwi_box" style="top:57.0mm; left:87.5mm;"></div>
+
+            <div class="L p4-kado-no" data-id="p4_kado_no" data-field="p4_kado_no"></div>
+            <div class="L p4-kado-spec" data-id="p4_kado_spec" data-field="p4_kado_spec"></div>
+            <div class="L p4-kado-buwi-box circle-ellipse-small" data-id="p4_kado_buwi_box" style="top:61.5mm; left:82.0mm;"></div>
+
+            <div class="L p4-yamagata-no" data-id="p4_yamagata_no" data-field="p4_yamagata_no"></div>
+            <div class="L p4-yamagata-spec" data-id="p4_yamagata_spec" data-field="p4_yamagata_spec"></div>
+            <div class="L p4-yamagata-buwi-box circle-ellipse-small" data-id="p4_yamagata_buwi_box" style="top:66.0mm; left:82.0mm;"></div>
+
+            <div class="L p4-hanego-no" data-id="p4_hanego_no" data-field="p4_hanego_no"></div>
+            <div class="L p4-hanego-spec" data-id="p4_hanego_spec" data-field="p4_hanego_spec"></div>
+            <div class="L p4-hanego-buwi-box circle-ellipse-small" data-id="p4_hanego_buwi_box" style="top:70.5mm; left:87.5mm;"></div>
+
+            <div class="L p4-hanepipe-no" data-id="p4_hanepipe_no" data-field="p4_hanepipe_no"></div>
+            <div class="L p4-hanepipe-spec" data-id="p4_hanepipe_spec" data-field="p4_hanepipe_spec"></div>
+            <div class="L p4-hanepipe-buwi-box circle-ellipse-small" data-id="p4_hanepipe_buwi_box" style="top:75.0mm; left:87.5mm;"></div>
+
+            <div class="L p4-hiuchi-no" data-id="p4_hiuchi_no" data-field="p4_hiuchi_no"></div>
+            <div class="L p4-hiuchi-spec" data-id="p4_hiuchi_spec" data-field="p4_hiuchi_spec"></div>
+            <div class="L p4-hiuchi-buwi-box circle-ellipse-small" data-id="p4_hiuchi_buwi_box" style="top:79.5mm; left:94.0mm;"></div>
+
+            <div class="L p4-anchor-no" data-id="p4_anchor_no" data-field="p4_anchor_no"></div>
+            <div class="L p4-anchor-spec" data-id="p4_anchor_spec" data-field="p4_anchor_spec"></div>
+            <div class="L p4-anchor-buwi-box circle-ellipse-small" data-id="p4_anchor_buwi_box" style="top:84.0mm; left:82.0mm;"></div>
+
+            <!-- 右列 15〜17 -->
+            <div class="L p4-kasugai-no" data-id="p4_kasugai_no" data-field="p4_kasugai_no"></div>
+            <div class="L p4-kasugai-spec" data-id="p4_kasugai_spec" data-field="p4_kasugai_spec"></div>
+            <div class="L p4-kasugai-buwi-box circle-ellipse-small" data-id="p4_kasugai_buwi_box" style="top:25.5mm; left:191.5mm;"></div>
+
+            <div class="L p4-techigai-no" data-id="p4_techigai_no" data-field="p4_techigai_no"></div>
+            <div class="L p4-techigai-spec" data-id="p4_techigai_spec" data-field="p4_techigai_spec"></div>
+            <div class="L p4-techigai-buwi-box circle-ellipse-small" data-id="p4_techigai_buwi_box" style="top:30.0mm; left:191.5mm;"></div>
+
+            <div class="L p4-suijaku-no" data-id="p4_suijaku_no" data-field="p4_suijaku_no"></div>
+            <div class="L p4-suijaku-spec" data-id="p4_suijaku_spec" data-field="p4_suijaku_spec"></div>
+            <div class="L p4-suijaku-buwi-box circle-ellipse-small" data-id="p4_suijaku_buwi_box" style="top:34.5mm; left:186.0mm;"></div>
+
+            <!-- 下地のない空欄6項目 (部位はテキスト印字) -->
+            <div class="L p4-blank1-no" data-id="p4_blank1_no" data-field="p4_blank1_no"></div>
+            <div class="L p4-blank1-spec" data-id="p4_blank1_spec" data-field="p4_blank1_spec"></div>
+            <div class="L p4-blank1-buwi-text" data-id="p4_blank1_buwi_text" data-field="p4_blank1_buwi_text"></div>
+
+            <div class="L p4-blank2-no" data-id="p4_blank2_no" data-field="p4_blank2_no"></div>
+            <div class="L p4-blank2-spec" data-id="p4_blank2_spec" data-field="p4_blank2_spec"></div>
+            <div class="L p4-blank2-buwi-text" data-id="p4_blank2_buwi_text" data-field="p4_blank2_buwi_text"></div>
+
+            <div class="L p4-blank3-no" data-id="p4_blank3_no" data-field="p4_blank3_no"></div>
+            <div class="L p4-blank3-spec" data-id="p4_blank3_spec" data-field="p4_blank3_spec"></div>
+            <div class="L p4-blank3-buwi-text" data-id="p4_blank3_buwi_text" data-field="p4_blank3_buwi_text"></div>
+
+            <div class="L p4-blank4-no" data-id="p4_blank4_no" data-field="p4_blank4_no"></div>
+            <div class="L p4-blank4-spec" data-id="p4_blank4_spec" data-field="p4_blank4_spec"></div>
+            <div class="L p4-blank4-buwi-text" data-id="p4_blank4_buwi_text" data-field="p4_blank4_buwi_text"></div>
+
+            <div class="L p4-blank5-no" data-id="p4_blank5_no" data-field="p4_blank5_no"></div>
+            <div class="L p4-blank5-spec" data-id="p4_blank5_spec" data-field="p4_blank5_spec"></div>
+            <div class="L p4-blank5-buwi-text" data-id="p4_blank5_buwi_text" data-field="p4_blank5_buwi_text"></div>
+
+            <div class="L p4-blank6-no" data-id="p4_blank6_no" data-field="p4_blank6_no"></div>
+            <div class="L p4-blank6-spec" data-id="p4_blank6_spec" data-field="p4_blank6_spec"></div>
+            <div class="L p4-blank6-buwi-text" data-id="p4_blank6_buwi_text" data-field="p4_blank6_buwi_text"></div>
+
+            <!-- 金物表全体：確認図書からの変更の有無印字テキスト -->
+            <div class="L p4-all-chg" data-id="p4_all_chg" data-field="p4_all_chg" style="top:92.5mm; left:165.0mm; font-size:8.5pt;">無</div>
+
+            <!-- 下段 木造確認項目 (全29段) -->
+            <div class="L chk-seiko r1-a" data-id="p4_r1_a_seiko" data-field="p4_r1_a_seiko">A+C</div><div class="L chk-kanri r1-a" data-id="p4_r1_a_kanri" data-field="p4_r1_a_kanri">C</div>
+            <div class="L chk-seiko r1-b" data-id="p4_r1_b_seiko" data-field="p4_r1_b_seiko">A+C</div><div class="L chk-kanri r1-b" data-id="p4_r1_b_kanri" data-field="p4_r1_b_kanri">C</div>
+            <div class="L chk-seiko r1-c" data-id="p4_r1_c_seiko" data-field="p4_r1_c_seiko">A+C</div><div class="L chk-kanri r1-c" data-id="p4_r1_c_kanri" data-field="p4_r1_c_kanri">C</div>
+            <div class="L chk-seiko r1-d" data-id="p4_r1_d_seiko" data-field="p4_r1_d_seiko">A+C</div><div class="L chk-kanri r1-d" data-id="p4_r1_d_kanri" data-field="p4_r1_d_kanri">C</div>
+            <div class="L chk-seiko r1-e" data-id="p4_r1_e_seiko" data-field="p4_r1_e_seiko">A+C</div><div class="L chk-kanri r1-e" data-id="p4_r1_e_kanri" data-field="p4_r1_e_kanri">C</div>
+            <div class="L chk-seiko r1-f" data-id="p4_r1_f_seiko" data-field="p4_r1_f_seiko">A+C</div><div class="L chk-kanri r1-f" data-id="p4_r1_f_kanri" data-field="p4_r1_f_kanri">C</div>
+            <div class="L chk-seiko r1-g" data-id="p4_r1_g_seiko" data-field="p4_r1_g_seiko">A+C</div><div class="L chk-kanri r1-g" data-id="p4_r1_g_kanri" data-field="p4_r1_g_kanri">C</div>
+
+            <div class="L chk-seiko r2-a" data-id="p4_r2_a_seiko" data-field="p4_r2_a_seiko">A+B</div><div class="L chk-kanri r2-a" data-id="p4_r2_a_kanri" data-field="p4_r2_a_kanri">C</div>
+            <div class="L chk-seiko r2-b" data-id="p4_r2_b_seiko" data-field="p4_r2_b_seiko">A+B</div><div class="L chk-kanri r2-b" data-id="p4_r2_b_kanri" data-field="p4_r2_b_kanri">C</div>
+            <div class="L chk-seiko r2-c" data-id="p4_r2_c_seiko" data-field="p4_r2_c_seiko">A+B</div><div class="L chk-kanri r2-c" data-id="p4_r2_c_kanri" data-field="p4_r2_c_kanri">C</div>
+            <div class="L chk-seiko r2-d" data-id="p4_r2_d_seiko" data-field="p4_r2_d_seiko">A+B</div><div class="L chk-kanri r2-d" data-id="p4_r2_d_kanri" data-field="p4_r2_d_kanri">C</div>
+            <div class="L chk-seiko r2-e" data-id="p4_r2_e_seiko" data-field="p4_r2_e_seiko">A+B</div><div class="L chk-kanri r2-e" data-id="p4_r2_e_kanri" data-field="p4_r2_e_kanri">C</div>
+            <div class="L chk-seiko r2-f" data-id="p4_r2_f_seiko" data-field="p4_r2_f_seiko">A+B</div><div class="L chk-kanri r2-f" data-id="p4_r2_f_kanri" data-field="p4_r2_f_kanri">C</div>
+            <div class="L chk-seiko r2-g" data-id="p4_r2_g_seiko" data-field="p4_r2_g_seiko">A+B</div><div class="L chk-kanri r2-g" data-id="p4_r2_g_kanri" data-field="p4_r2_g_kanri">C</div>
+            <div class="L chk-seiko r2-h" data-id="p4_r2_h_seiko" data-field="p4_r2_h_seiko">A+B</div><div class="L chk-kanri r2-h" data-id="p4_r2_h_kanri" data-field="p4_r2_h_kanri">C</div>
+            <div class="L chk-seiko r2-i" data-id="p4_r2_i_seiko" data-field="p4_r2_i_seiko">A+B</div><div class="L chk-kanri r2-i" data-id="p4_r2_i_kanri" data-field="p4_r2_i_kanri">C</div>
+            <div class="L chk-seiko r2-j" data-id="p4_r2_j_seiko" data-field="p4_r2_j_seiko">A+B</div><div class="L chk-kanri r2-j" data-id="p4_r2_j_kanri" data-field="p4_r2_j_kanri">C</div>
+            <div class="L chk-seiko r2-k" data-id="p4_r2_k_seiko" data-field="p4_r2_k_seiko">A+B</div><div class="L chk-kanri r2-k" data-id="p4_r2_k_kanri" data-field="p4_r2_k_kanri">C</div>
+            <div class="L chk-seiko r2-l" data-id="p4_r2_l_seiko" data-field="p4_r2_l_seiko">A+B</div><div class="L chk-kanri r2-l" data-id="p4_r2_l_kanri" data-field="p4_r2_l_kanri">C</div>
+            <div class="L chk-seiko r2-m" data-id="p4_r2_m_seiko" data-field="p4_r2_m_seiko">A+B</div><div class="L chk-kanri r2-m" data-id="p4_r2_m_kanri" data-field="p4_r2_m_kanri">C</div>
+            <div class="L chk-seiko r2-n" data-id="p4_r2_n_seiko" data-field="p4_r2_n_seiko">A+B</div><div class="L chk-kanri r2-n" data-id="p4_r2_n_kanri" data-field="p4_r2_n_kanri">C</div>
+
+            <div class="L chk-seiko r3-a" data-id="p4_r3_a_seiko" data-field="p4_r3_a_seiko"></div><div class="L chk-kanri r3-a" data-id="p4_r3_a_kanri" data-field="p4_r3_a_kanri"></div>
+            <div class="L chk-seiko r3-b" data-id="p4_r3_b_seiko" data-field="p4_r3_b_seiko"></div><div class="L chk-kanri r3-b" data-id="p4_r3_b_kanri" data-field="p4_r3_b_kanri"></div>
+            <div class="L chk-seiko r3-c" data-id="p4_r3_c_seiko" data-field="p4_r3_c_seiko"></div><div class="L chk-kanri r3-c" data-id="p4_r3_c_kanri" data-field="p4_r3_c_kanri"></div>
+            <div class="L chk-seiko r3-d" data-id="p4_r3_d_seiko" data-field="p4_r3_d_seiko"></div><div class="L chk-kanri r3-d" data-id="p4_r3_d_kanri" data-field="p4_r3_d_kanri"></div>
+            <div class="L chk-seiko r3-e" data-id="p4_r3_e_seiko" data-field="p4_r3_e_seiko"></div><div class="L chk-kanri r3-e" data-id="p4_r3_e_kanri" data-field="p4_r3_e_kanri"></div>
+            <div class="L chk-seiko r3-f" data-id="p4_r3_f_seiko" data-field="p4_r3_f_seiko"></div><div class="L chk-kanri r3-f" data-id="p4_r3_f_kanri" data-field="p4_r3_f_kanri"></div>
+            <div class="L chk-seiko r3-g" data-id="p4_r3_g_seiko" data-field="p4_r3_g_seiko"></div><div class="L chk-kanri r3-g" data-id="p4_r3_g_kanri" data-field="p4_r3_g_kanri"></div>
+
+            <div class="L chk-seiko r4-a" data-id="p4_r4_a_seiko" data-field="p4_r4_a_seiko"></div><div class="L chk-kanri r4-a" data-id="p4_r4_a_kanri" data-field="p4_r4_a_kanri"></div>
+        </div>
+
+        <!-- PAGE 5 (様式4 その1 鉄筋・コンクリート) -->
+        <div id="page5" class="a4-page">
+            <!-- 鉄筋工事 NO.1～6 -->
+            <div class="L p5-r1-bui" data-id="p5_r1_bui" data-field="p5_r1_bui"></div>
+            <div class="L p5-r2-bui" data-id="p5_r2_bui" data-field="p5_r2_bui"></div>
+            <div class="L p5-r3-bui" data-id="p5_r3_bui" data-field="p5_r3_bui"></div>
+            <div class="L p5-r4-bui" data-id="p5_r4_bui" data-field="p5_r4_bui"></div>
+            <div class="L p5-r5-bui" data-id="p5_r5_bui" data-field="p5_r5_bui"></div>
+            <div class="L p5-r6-bui" data-id="p5_r6_bui" data-field="p5_r6_bui"></div>
+
+            <!-- コンクリート工事 NO.1 -->
+            <div class="L p5-c1-bui-box circle-bui-taiatu" data-id="p5_c1_bui_box"></div>
+            <div class="L p5-c1-period-start" data-id="p5_c1_period_start" data-field="p5_c1_period_start">R6.10.17</div>
+            <div class="L p5-c1-period-end" data-id="p5_c1_period_end" data-field="p5_c1_period_end">R . .</div>
+            <div class="L p5-c1-fc" data-id="p5_c1_fc" data-field="p5_c1_fc">21</div>
+            <div class="L p5-c1-fq" data-id="p5_c1_fq" data-field="p5_c1_fq">27</div>
+            <div class="L p5-c1-yousei" data-id="p5_c1_yousei" data-field="p5_c1_yousei">標準</div>
+            <div class="L p5-c1-hantei74" data-id="p5_c1_hantei74" data-field="p5_c1_hantei74">32.8</div>
+            <div class="L p5-c1-hantei76" data-id="p5_c1_hantei76" data-field="p5_c1_hantei76"></div>
+            <div class="L p5-c1-kikan" data-id="p5_c1_kikan" data-field="p5_c1_kikan">三友エンジニヤリング株式会社</div>
+            <div class="L p5-c1-kikan-period-start" data-id="p5_c1_kikan_period_start" data-field="p5_c1_kikan_period_start">R6.11.14</div>
+            <div class="L p5-c1-kikan-period-end" data-id="p5_c1_kikan_period_end" data-field="p5_c1_kikan_period_end">R . .</div>
+            <div class="L p5-c1-futekikaku-box circle-ellipse-small" data-id="p5_c1_futekikaku_box"></div>
+            <div class="L p5-c1-gohi-box circle-ellipse-small" data-id="p5_c1_gohi_box"></div>
+
+            <!-- コンクリート工事 NO.2 -->
+            <div class="L p5-c2-bui-box circle-bui-tachi" data-id="p5_c2_bui_box"></div>
+            <div class="L p5-c2-period-start" data-id="p5_c2_period_start" data-field="p5_c2_period_start">R6.10.15</div>
+            <div class="L p5-c2-period-end" data-id="p5_c2_period_end" data-field="p5_c2_period_end">R . .</div>
+            <div class="L p5-c2-fc" data-id="p5_c2_fc" data-field="p5_c2_fc">21</div>
+            <div class="L p5-c2-fq" data-id="p5_c2_fq" data-field="p5_c2_fq">27</div>
+            <div class="L p5-c2-yousei" data-id="p5_c2_yousei" data-field="p5_c2_yousei">標準</div>
+            <div class="L p5-c2-hantei74" data-id="p5_c2_hantei74" data-field="p5_c2_hantei74">32.9</div>
+            <div class="L p5-c2-hantei76" data-id="p5_c2_hantei76" data-field="p5_c2_hantei76"></div>
+            <div class="L p5-c2-kikan" data-id="p5_c2_kikan" data-field="p5_c2_kikan">三友エンジニヤリング株式会社</div>
+            <div class="L p5-c2-kikan-period-start" data-id="p5_c2_kikan_period_start" data-field="p5_c2_kikan_period_start">R6.11.12</div>
+            <div class="L p5-c2-kikan-period-end" data-id="p5_c2_kikan_period_end" data-field="p5_c2_kikan_period_end">R . .</div>
+            <div class="L p5-c2-futekikaku-box circle-ellipse-small" data-id="p5_c2_futekikaku_box"></div>
+            <div class="L p5-c2-gohi-box circle-ellipse-small" data-id="p5_c2_gohi_box"></div>
+
+            <!-- コンクリート 試験確認欄（合計） -->
+            <div class="L p5-c-vol-plan" data-id="p5_c_vol_plan" data-field="p5_c_vol_plan">/</div>
+            <div class="L p5-c-vol-act" data-id="p5_c_vol_act" data-field="p5_c_vol_act">/</div>
+            <div class="L p5-c-count-plan" data-id="p5_c_count_plan" data-field="p5_c_count_plan">/</div>
+            <div class="L p5-c-count-act" data-id="p5_c_count_act" data-field="p5_c_count_act">6</div>
+            <div class="L p5-c-tokyo-plan" data-id="p5_c_tokyo_plan" data-field="p5_c_tokyo_plan">/</div>
+            <div class="L p5-c-tokyo-act" data-id="p5_c_tokyo_act" data-field="p5_c_tokyo_act">/</div>
+        </div>
+
+        <!-- PAGE 6 (様式4 その2 基礎・鉄筋コンクリート造部分等の確認項目 P1) -->
+        <div id="page6" class="a4-page">
+            <!-- ①全体 -->
+            <div class="L align-center" data-id="p6_all_a_seiko" data-field="p6_all_a_seiko" style="top:24.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_all_a_kanri" data-field="p6_all_a_kanri" style="top:24.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_all_b_seiko" data-field="p6_all_b_seiko" style="top:29.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_all_b_kanri" data-field="p6_all_b_kanri" style="top:29.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_all_c_seiko" data-field="p6_all_c_seiko" style="top:35.0mm; left:171.0mm;">A+C</div>
+            <div class="L align-center" data-id="p6_all_c_kanri" data-field="p6_all_c_kanri" style="top:35.0mm; left:194.0mm;">C</div>
+
+            <div class="L align-center" data-id="p6_all_d_seiko" data-field="p6_all_d_seiko" style="top:40.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_all_d_kanri" data-field="p6_all_d_kanri" style="top:40.5mm; left:194.0mm;"></div>
+
+            <!-- ②地盤・基礎 -->
+            <div class="L align-center" data-id="p6_jiban_a_seiko" data-field="p6_jiban_a_seiko" style="top:46.0mm; left:171.0mm;">A+C</div>
+            <div class="L align-center" data-id="p6_jiban_a_kanri" data-field="p6_jiban_a_kanri" style="top:46.0mm; left:194.0mm;">C</div>
+
+            <div class="L align-center" data-id="p6_jiban_b_seiko" data-field="p6_jiban_b_seiko" style="top:51.5mm; left:171.0mm;">A+C</div>
+            <div class="L align-center" data-id="p6_jiban_b_kanri" data-field="p6_jiban_b_kanri" style="top:51.5mm; left:194.0mm;">C</div>
+
+            <div class="L align-center" data-id="p6_jiban_c_seiko" data-field="p6_jiban_c_seiko" style="top:68.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_jiban_c_kanri" data-field="p6_jiban_c_kanri" style="top:68.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_jiban_d_seiko" data-field="p6_jiban_d_seiko" style="top:79.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_jiban_d_kanri" data-field="p6_jiban_d_kanri" style="top:79.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_jiban_e_seiko" data-field="p6_jiban_e_seiko" style="top:91.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_jiban_e_kanri" data-field="p6_jiban_e_kanri" style="top:91.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_jiban_f_seiko" data-field="p6_jiban_f_seiko" style="top:102.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_jiban_f_kanri" data-field="p6_jiban_f_kanri" style="top:102.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_jiban_g_seiko" data-field="p6_jiban_g_seiko" style="top:114.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_jiban_g_kanri" data-field="p6_jiban_g_kanri" style="top:114.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_jiban_h_seiko" data-field="p6_jiban_h_seiko" style="top:125.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_jiban_h_kanri" data-field="p6_jiban_h_kanri" style="top:125.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_jiban_i_seiko" data-field="p6_jiban_i_seiko" style="top:137.0mm; left:171.0mm;">A+C</div>
+            <div class="L align-center" data-id="p6_jiban_i_kanri" data-field="p6_jiban_i_kanri" style="top:137.0mm; left:194.0mm;">C</div>
+
+            <div class="L align-center" data-id="p6_jiban_j_seiko" data-field="p6_jiban_j_seiko" style="top:145.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_jiban_j_kanri" data-field="p6_jiban_j_kanri" style="top:145.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_jiban_k_seiko" data-field="p6_jiban_k_seiko" style="top:154.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_jiban_k_kanri" data-field="p6_jiban_k_kanri" style="top:154.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_jiban_l_seiko" data-field="p6_jiban_l_seiko" style="top:162.5mm; left:171.0mm;">A+C</div>
+            <div class="L align-center" data-id="p6_jiban_l_kanri" data-field="p6_jiban_l_kanri" style="top:162.5mm; left:194.0mm;">C</div>
+
+            <div class="L align-center" data-id="p6_jiban_m_seiko" data-field="p6_jiban_m_seiko" style="top:171.0mm; left:171.0mm;">A+C</div>
+            <div class="L align-center" data-id="p6_jiban_m_kanri" data-field="p6_jiban_m_kanri" style="top:171.0mm; left:194.0mm;">C</div>
+
+            <div class="L align-center" data-id="p6_jiban_n_seiko" data-field="p6_jiban_n_seiko" style="top:179.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_jiban_n_kanri" data-field="p6_jiban_n_kanri" style="top:179.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_jiban_o_seiko" data-field="p6_jiban_o_seiko" style="top:188.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_jiban_o_kanri" data-field="p6_jiban_o_kanri" style="top:188.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_jiban_p_seiko" data-field="p6_jiban_p_seiko" style="top:196.5mm; left:171.0mm;">A+C</div>
+            <div class="L align-center" data-id="p6_jiban_p_kanri" data-field="p6_jiban_p_kanri" style="top:196.5mm; left:194.0mm;">C</div>
+
+            <div class="L align-center" data-id="p6_jiban_q_seiko" data-field="p6_jiban_q_seiko" style="top:208.0mm; left:171.0mm;">A+C</div>
+            <div class="L align-center" data-id="p6_jiban_q_kanri" data-field="p6_jiban_q_kanri" style="top:208.0mm; left:194.0mm;">C</div>
+
+            <!-- ③柱 -->
+            <div class="L align-center" data-id="p6_hashira_a_seiko" data-field="p6_hashira_a_seiko" style="top:221.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_hashira_a_kanri" data-field="p6_hashira_a_kanri" style="top:221.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_hashira_b_seiko" data-field="p6_hashira_b_seiko" style="top:229.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_hashira_b_kanri" data-field="p6_hashira_b_kanri" style="top:229.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_hashira_c_seiko" data-field="p6_hashira_c_seiko" style="top:238.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_hashira_c_kanri" data-field="p6_hashira_c_kanri" style="top:238.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_hashira_d_seiko" data-field="p6_hashira_d_seiko" style="top:246.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_hashira_d_kanri" data-field="p6_hashira_d_kanri" style="top:246.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_hashira_e_seiko" data-field="p6_hashira_e_seiko" style="top:255.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_hashira_e_kanri" data-field="p6_hashira_e_kanri" style="top:255.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_hashira_f_seiko" data-field="p6_hashira_f_seiko" style="top:263.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_hashira_f_kanri" data-field="p6_hashira_f_kanri" style="top:263.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_hashira_g_seiko" data-field="p6_hashira_g_seiko" style="top:272.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_hashira_g_kanri" data-field="p6_hashira_g_kanri" style="top:272.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p6_hashira_h_seiko" data-field="p6_hashira_h_seiko" style="top:280.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p6_hashira_h_kanri" data-field="p6_hashira_h_kanri" style="top:280.5mm; left:194.0mm;"></div>
+        </div>
+
+        <!-- PAGE 7 (様式4 その2 基礎・鉄筋コンクリート造部分等の確認項目 P2) -->
+        <div id="page7" class="a4-page">
+            <!-- ④はり -->
+            <div class="L align-center" data-id="p7_hari_i_seiko" data-field="p7_hari_i_seiko" style="top:18.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_i_kanri" data-field="p7_hari_i_kanri" style="top:18.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_j_seiko" data-field="p7_hari_j_seiko" style="top:27.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_j_kanri" data-field="p7_hari_j_kanri" style="top:27.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_k_seiko" data-field="p7_hari_k_seiko" style="top:35.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_k_kanri" data-field="p7_hari_k_kanri" style="top:35.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_l_seiko" data-field="p7_hari_l_seiko" style="top:44.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_l_kanri" data-field="p7_hari_l_kanri" style="top:44.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_a_seiko" data-field="p7_hari_a_seiko" style="top:52.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_a_kanri" data-field="p7_hari_a_kanri" style="top:52.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_b_seiko" data-field="p7_hari_b_seiko" style="top:61.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_b_kanri" data-field="p7_hari_b_kanri" style="top:61.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_c_seiko" data-field="p7_hari_c_seiko" style="top:69.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_c_kanri" data-field="p7_hari_c_kanri" style="top:69.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_d_seiko" data-field="p7_hari_d_seiko" style="top:78.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_d_kanri" data-field="p7_hari_d_kanri" style="top:78.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_e_seiko" data-field="p7_hari_e_seiko" style="top:86.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_e_kanri" data-field="p7_hari_e_kanri" style="top:86.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_f_seiko" data-field="p7_hari_f_seiko" style="top:95.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_f_kanri" data-field="p7_hari_f_kanri" style="top:95.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_g_seiko" data-field="p7_hari_g_seiko" style="top:103.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_g_kanri" data-field="p7_hari_g_kanri" style="top:103.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_h_seiko" data-field="p7_hari_h_seiko" style="top:112.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_h_kanri" data-field="p7_hari_h_kanri" style="top:112.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_i2_seiko" data-field="p7_hari_i2_seiko" style="top:120.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_i2_kanri" data-field="p7_hari_i2_kanri" style="top:120.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_hari_j2_seiko" data-field="p7_hari_j2_seiko" style="top:129.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_hari_j2_kanri" data-field="p7_hari_j2_kanri" style="top:129.0mm; left:194.0mm;"></div>
+
+            <!-- ⑤スラブ -->
+            <div class="L align-center" data-id="p7_surabu_a_seiko" data-field="p7_surabu_a_seiko" style="top:137.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_surabu_a_kanri" data-field="p7_surabu_a_kanri" style="top:137.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_surabu_b_seiko" data-field="p7_surabu_b_seiko" style="top:146.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_surabu_b_kanri" data-field="p7_surabu_b_kanri" style="top:146.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_surabu_c_seiko" data-field="p7_surabu_c_seiko" style="top:154.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_surabu_c_kanri" data-field="p7_surabu_c_kanri" style="top:154.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_surabu_d_seiko" data-field="p7_surabu_d_seiko" style="top:163.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_surabu_d_kanri" data-field="p7_surabu_d_kanri" style="top:163.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_surabu_e_seiko" data-field="p7_surabu_e_seiko" style="top:171.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_surabu_e_kanri" data-field="p7_surabu_e_kanri" style="top:171.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_surabu_f_seiko" data-field="p7_surabu_f_seiko" style="top:180.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_surabu_f_kanri" data-field="p7_surabu_f_kanri" style="top:180.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_surabu_g_seiko" data-field="p7_surabu_g_seiko" style="top:188.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_surabu_g_kanri" data-field="p7_surabu_g_kanri" style="top:188.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_surabu_h_seiko" data-field="p7_surabu_h_seiko" style="top:197.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_surabu_h_kanri" data-field="p7_surabu_h_kanri" style="top:197.0mm; left:194.0mm;"></div>
+
+            <!-- ⑥壁 -->
+            <div class="L align-center" data-id="p7_kabe_a_seiko" data-field="p7_kabe_a_seiko" style="top:205.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_kabe_a_kanri" data-field="p7_kabe_a_kanri" style="top:205.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_kabe_b_seiko" data-field="p7_kabe_b_seiko" style="top:214.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_kabe_b_kanri" data-field="p7_kabe_b_kanri" style="top:214.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_kabe_c_seiko" data-field="p7_kabe_c_seiko" style="top:222.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_kabe_c_kanri" data-field="p7_kabe_c_kanri" style="top:222.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_kabe_d_seiko" data-field="p7_kabe_d_seiko" style="top:231.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_kabe_d_kanri" data-field="p7_kabe_d_kanri" style="top:231.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_kabe_e_seiko" data-field="p7_kabe_e_seiko" style="top:239.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_kabe_e_kanri" data-field="p7_kabe_e_kanri" style="top:239.5mm; left:194.0mm;"></div>
+
+            <!-- ⑦その他 -->
+            <div class="L align-center" data-id="p7_sonota_a_seiko" data-field="p7_sonota_a_seiko" style="top:248.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_sonota_a_kanri" data-field="p7_sonota_a_kanri" style="top:248.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_sonota_b_seiko" data-field="p7_sonota_b_seiko" style="top:256.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_sonota_b_kanri" data-field="p7_sonota_b_kanri" style="top:256.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_sonota_c_seiko" data-field="p7_sonota_c_seiko" style="top:265.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_sonota_c_kanri" data-field="p7_sonota_c_kanri" style="top:265.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_sonota_d_seiko" data-field="p7_sonota_d_seiko" style="top:273.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_sonota_d_kanri" data-field="p7_sonota_d_kanri" style="top:273.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p7_sonota_e_seiko" data-field="p7_sonota_e_seiko" style="top:282.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p7_sonota_e_kanri" data-field="p7_sonota_e_kanri" style="top:282.0mm; left:194.0mm;"></div>
+        </div>
+
+        <!-- PAGE 8 (様式4 その2 基礎・鉄筋コンクリート造部分等の確認項目 P3) -->
+        <div id="page8" class="a4-page">
+            <!-- ⑦その他 (続き) -->
+            <div class="L align-center" data-id="p8_sonota_f_seiko" data-field="p8_sonota_f_seiko" style="top:18.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_sonota_f_kanri" data-field="p8_sonota_f_kanri" style="top:18.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_sonota_g_seiko" data-field="p8_sonota_g_seiko" style="top:27.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_sonota_g_kanri" data-field="p8_sonota_g_kanri" style="top:27.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_sonota_h_seiko" data-field="p8_sonota_h_seiko" style="top:35.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_sonota_h_kanri" data-field="p8_sonota_h_kanri" style="top:35.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_sonota_i_seiko" data-field="p8_sonota_i_seiko" style="top:41.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_sonota_i_kanri" data-field="p8_sonota_i_kanri" style="top:41.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_sonota_j_seiko" data-field="p8_sonota_j_seiko" style="top:46.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_sonota_j_kanri" data-field="p8_sonota_j_kanri" style="top:46.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_sonota_k_seiko" data-field="p8_sonota_k_seiko" style="top:52.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_sonota_k_kanri" data-field="p8_sonota_k_kanri" style="top:52.0mm; left:194.0mm;"></div>
+
+            <!-- EXP.J の確認 -->
+            <div class="L align-center" data-id="p8_expj_l_seiko" data-field="p8_expj_l_seiko" style="top:57.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_expj_l_kanri" data-field="p8_expj_l_kanri" style="top:57.5mm; left:194.0mm;"></div>
+
+            <!-- PCaの品質・強度確認等 -->
+            <div class="L align-center" data-id="p8_pca_m_seiko" data-field="p8_pca_m_seiko" style="top:63.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pca_m_kanri" data-field="p8_pca_m_kanri" style="top:63.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_pca_n_seiko" data-field="p8_pca_n_seiko" style="top:71.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pca_n_kanri" data-field="p8_pca_n_kanri" style="top:71.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_pca_o_seiko" data-field="p8_pca_o_seiko" style="top:77.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pca_o_kanri" data-field="p8_pca_o_kanri" style="top:77.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_pca_p_seiko" data-field="p8_pca_p_seiko" style="top:82.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pca_p_kanri" data-field="p8_pca_p_kanri" style="top:82.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_pca_q_seiko" data-field="p8_pca_q_seiko" style="top:88.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pca_q_kanri" data-field="p8_pca_q_kanri" style="top:88.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_pca_r_seiko" data-field="p8_pca_r_seiko" style="top:93.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pca_r_kanri" data-field="p8_pca_r_kanri" style="top:93.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_pca_s_seiko" data-field="p8_pca_s_seiko" style="top:99.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pca_s_kanri" data-field="p8_pca_s_kanri" style="top:99.0mm; left:194.0mm;"></div>
+
+            <!-- プレストレストコンクリート... -->
+            <div class="L align-center" data-id="p8_pc_t_seiko" data-field="p8_pc_t_seiko" style="top:107.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pc_t_kanri" data-field="p8_pc_t_kanri" style="top:107.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_pc_u_seiko" data-field="p8_pc_u_seiko" style="top:116.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pc_u_kanri" data-field="p8_pc_u_kanri" style="top:116.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_pc_v_seiko" data-field="p8_pc_v_seiko" style="top:124.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pc_v_kanri" data-field="p8_pc_v_kanri" style="top:124.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_pc_w_seiko" data-field="p8_pc_w_seiko" style="top:130.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_pc_w_kanri" data-field="p8_pc_w_kanri" style="top:130.0mm; left:194.0mm;"></div>
+
+            <!-- 屋根ふき材等... -->
+            <div class="L align-center" data-id="p8_yane_x_seiko" data-field="p8_yane_x_seiko" style="top:135.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_yane_x_kanri" data-field="p8_yane_x_kanri" style="top:135.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_yane_y_seiko" data-field="p8_yane_y_seiko" style="top:144.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_yane_y_kanri" data-field="p8_yane_y_kanri" style="top:144.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_yane_z_seiko" data-field="p8_yane_z_seiko" style="top:149.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_yane_z_kanri" data-field="p8_yane_z_kanri" style="top:149.5mm; left:194.0mm;"></div>
+
+            <!-- 建築設備の構造強度の確認 -->
+            <div class="L align-center" data-id="p8_setsubi_aa_seiko" data-field="p8_setsubi_aa_seiko" style="top:155.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_setsubi_aa_kanri" data-field="p8_setsubi_aa_kanri" style="top:155.0mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_setsubi_ab_seiko" data-field="p8_setsubi_ab_seiko" style="top:160.5mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_setsubi_ab_kanri" data-field="p8_setsubi_ab_kanri" style="top:160.5mm; left:194.0mm;"></div>
+
+            <div class="L align-center" data-id="p8_setsubi_ac_seiko" data-field="p8_setsubi_ac_seiko" style="top:166.0mm; left:171.0mm;"></div>
+            <div class="L align-center" data-id="p8_setsubi_ac_kanri" data-field="p8_setsubi_ac_kanri" style="top:166.0mm; left:194.0mm;"></div>
+        </div>
+    </div>
+
+    <!-- モーダルダイアログ -->
+    <div id="sekoInputModal" class="modal-overlay no-print" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📝 案件データの入力・編集 <span class="version-badge">v4.1</span></h2>
+                <button class="modal-close-btn" data-action="modal-close">×</button>
+            </div>
+
+            <!-- タブ切り替え -->
+            <div class="modal-tabs">
+                <button class="tab-btn active" data-action="tab-switch" data-tab="tab1">1. 表紙・関係者情報</button>
+                <button class="tab-btn" data-action="tab-switch" data-tab="tab2">2. 監理状況 (様式3)</button>
+                <button class="tab-btn" data-action="tab-switch" data-tab="tab3">3. 使用材料 (様式6 その1)</button>
+                <button class="tab-btn" data-action="tab-switch" data-tab="tab4">4. 金物・確認項目 (様式6 その2)</button>
+                <button class="tab-btn" data-action="tab-switch" data-tab="tab5">5. 様式4 その1</button>
+                <button class="tab-btn" data-action="tab-switch" data-tab="tab6">6. その2 (様式4 その2)</button>
+            </div>
+
+            <!-- モーダルボディ -->
+            <div class="modal-body">
+                <!-- タブ1 -->
+                <div id="tab1" class="tab-content active">
+                    <div class="form-grid">
+                        <div class="form-group full-width" style="background: #edf2f7; padding: 10px; border-radius: 6px;">
+                            <label for="f_p1_report_type">報告書区分（表頭「中間・完了」の丸囲み位置）</label>
+                            <select id="f_p1_report_type">
+                                <option value="中間">中間（丸囲み）</option>
+                                <option value="完了">完了（丸囲み）</option>
+                            </select>
+                        </div>
+                        <div class="form-group full-width">
+                            <label>報告年月日</label>
+                            <div style="display: flex; gap: 10px; align-items: center;">
+                                <input type="text" id="f_p1_date_era" style="flex: 2;"><span>年</span>
+                                <input type="text" id="f_p1_date_month" style="flex: 1;"><span>月</span>
+                                <input type="text" id="f_p1_date_day" style="flex: 1;"><span>日</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group"><label for="f_p1_client_line1">申請先（1段目）</label><input type="text" id="f_p1_client_line1"></div>
+                        <div class="form-group"><label for="f_p1_client_line2">申請先（2段目）</label><input type="text" id="f_p1_client_line2"></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 10px;"><span style="font-weight: bold; color: #1a365d;">【代表となる工事監理者】</span></div>
+                        <div class="form-group full-width"><label for="f_p1_kanri_addr">住所</label><input type="text" id="f_p1_kanri_addr"></div>
+                        <div class="form-group full-width"><label>電話番号</label><div style="display: flex; gap: 8px; align-items: center;"><span>(</span><input type="text" id="f_p1_kanri_tel1" style="width:70px;"><span>)</span><input type="text" id="f_p1_kanri_tel2" style="width:70px;"><span>-</span><input type="text" id="f_p1_kanri_tel3" style="width:90px;"></div></div>
+                        <div class="form-group"><label for="f_p1_kanri_company">会社名</label><input type="text" id="f_p1_kanri_company"></div>
+                        <div class="form-group"><label for="f_p1_kanri_office_type">事務所資格種別</label><input type="text" id="f_p1_kanri_office_type"></div>
+                        <div class="form-group"><label for="f_p1_kanri_office_pref">事務所登録庁</label><input type="text" id="f_p1_kanri_office_pref"></div>
+                        <div class="form-group"><label for="f_p1_kanri_office_num">事務所登録番号</label><input type="text" id="f_p1_kanri_office_num"></div>
+                        <div class="form-group"><label for="f_p1_kanri_name">氏名</label><input type="text" id="f_p1_kanri_name"></div>
+                        <div class="form-group"><label for="f_p1_kanri_person_type">建築士資格種別</label><input type="text" id="f_p1_kanri_person_type"></div>
+                        <div class="form-group"><label for="f_p1_kanri_person_pref">建築士登録庁</label><input type="text" id="f_p1_kanri_person_pref"></div>
+                        <div class="form-group"><label for="f_p1_kanri_person_num">建築士登録番号</label><input type="text" id="f_p1_kanri_person_num"></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 10px;"><span style="font-weight: bold; color: #1a365d;">【工事施工者】</span></div>
+                        <div class="form-group full-width"><label for="f_p1_seiko_addr">住所</label><input type="text" id="f_p1_seiko_addr"></div>
+                        <div class="form-group full-width"><label>電話番号</label><div style="display: flex; gap: 8px; align-items: center;"><span>(</span><input type="text" id="f_p1_seiko_tel1" style="width:70px;"><span>)</span><input type="text" id="f_p1_seiko_tel2" style="width:70px;"><span>-</span><input type="text" id="f_p1_seiko_tel3" style="width:90px;"></div></div>
+                        <div class="form-group"><label for="f_p1_seiko_company">会社名</label><input type="text" id="f_p1_seiko_company"></div>
+                        <div class="form-group"><label for="f_p1_seiko_perm_cls">許可区分</label><select id="f_p1_seiko_perm_cls"><option value="知事">知事許可</option><option value="大臣">大臣許可</option></select></div>
+                        <div class="form-group"><label for="f_p1_seiko_perm_num">許可番号</label><input type="text" id="f_p1_seiko_perm_num"></div>
+                        <div class="form-group full-width"><label for="f_p1_seiko_name">氏名</label><input type="text" id="f_p1_seiko_name"></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 10px;"><span style="font-weight: bold; color: #1a365d;">【品質窓口責任者】</span></div>
+                        <div class="form-group"><label for="f_p1_hinshitsu_name">氏名</label><input type="text" id="f_p1_hinshitsu_name"></div>
+                        <div class="form-group"><label>電話番号</label><div style="display: flex; gap: 6px; align-items: center;"><span>(</span><input type="text" id="f_p1_hinshitsu_tel1" style="width:50px;"><span>)</span><input type="text" id="f_p1_hinshitsu_tel2" style="width:50px;"><span>-</span><input type="text" id="f_p1_hinshitsu_tel3" style="width:60px;"></div></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 10px;"><span style="font-weight: bold; color: #1a365d;">【建築主】</span></div>
+                        <div class="form-group full-width"><label for="f_p1_owner_addr">住所</label><input type="text" id="f_p1_owner_addr"></div>
+                        <div class="form-group full-width"><label>電話番号</label><div style="display: flex; gap: 8px; align-items: center;"><span>(</span><input type="text" id="f_p1_owner_tel1" style="width:70px;"><span>)</span><input type="text" id="f_p1_owner_tel2" style="width:70px;"><span>-</span><input type="text" id="f_p1_owner_tel3" style="width:90px;"></div></div>
+                        <div class="form-group"><label for="f_p1_owner_company">会社名</label><input type="text" id="f_p1_owner_company"></div>
+                        <div class="form-group"><label for="f_p1_owner_name">氏名</label><input type="text" id="f_p1_owner_name"></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 10px;"><span style="font-weight: bold; color: #1a365d;">【(1) 施工計画報告書 受付】</span></div>
+                        <div class="form-group full-width"><label>受付年月日</label><div style="display: flex; gap: 8px; align-items: center;"><input type="text" id="f_p1_uketsuke_era" style="width: 80px;"><span>年</span><input type="text" id="f_p1_uketsuke_month" style="width: 45px;"><span>月</span><input type="text" id="f_p1_uketsuke_day" style="width: 45px;"><span>日</span></div></div>
+                        <div class="form-group"><label for="f_p1_uketsuke_no_code">受付番号前半</label><input type="text" id="f_p1_uketsuke_no_code"></div>
+                        <div class="form-group"><label for="f_p1_uketsuke_no_num">受付番号後半</label><input type="text" id="f_p1_uketsuke_no_num"></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 10px;"><span style="font-weight: bold; color: #1a365d;">【(2) 工事現場】</span></div>
+                        <div class="form-group full-width"><label for="f_p1_site_name">現場名称</label><input type="text" id="f_p1_site_name"></div>
+                        <div class="form-group full-width"><label for="f_p1_site_loc">所在地</label><input type="text" id="f_p1_site_loc"></div>
+                        <div class="form-group"><label for="f_p1_work_type">工事の種類</label><select id="f_p1_work_type"><option value="新築">新築</option><option value="増築">増築</option><option value="改築">改築</option></select></div>
+                        <div class="form-group"><label for="f_p1_structure">構造</label><select id="f_p1_structure"><option value="木造">木造</option><option value="S造">S造</option><option value="RC造">RC造</option></select></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 10px;"><span style="font-weight: bold; color: #1a365d;">【(3) 構造設計者】</span></div>
+                        <div class="form-group"><label for="f_p1_struc_des_name">氏名</label><input type="text" id="f_p1_struc_des_name"></div>
+                        <div class="form-group"><label for="f_p1_struc_des_comp">所属会社</label><input type="text" id="f_p1_struc_des_comp"></div>
+                        <div class="form-group full-width"><label>電話番号</label><div style="display: flex; gap: 8px; align-items: center;"><span>(</span><input type="text" id="f_p1_struc_des_tel1" style="width:70px;"><span>)</span><input type="text" id="f_p1_struc_des_tel2" style="width:70px;"><span>-</span><input type="text" id="f_p1_struc_des_tel3" style="width:90px;"></div></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 10px;"><span style="font-weight: bold; color: #1a365d;">【(4) 現場代理人】</span></div>
+                        <div class="form-group"><label for="f_p1_agent_name">氏名</label><input type="text" id="f_p1_agent_name"></div>
+                        <div class="form-group"><label for="f_p1_agent_office">現場事務所</label><input type="text" id="f_p1_agent_office"></div>
+                        <div class="form-group full-width"><label>電話番号</label><div style="display: flex; gap: 8px; align-items: center;"><span>(</span><input type="text" id="f_p1_agent_tel1" style="width:70px;"><span>)</span><input type="text" id="f_p1_agent_tel2" style="width:70px;"><span>-</span><input type="text" id="f_p1_agent_tel3" style="width:90px;"></div></div>
+
+                        <div class="form-group"><label for="f_p1_floors_3">(5) 地上階数</label><input type="text" id="f_p1_floors_3"></div>
+                        <div class="form-group"><label for="f_p1_floors_0">(5) 地下階数</label><input type="text" id="f_p1_floors_0"></div>
+                        <div class="form-group"><label for="f_p1_area_build">(6) 建築面積</label><input type="text" id="f_p1_area_build"></div>
+                        <div class="form-group"><label for="f_p1_area_total">(7) 延べ面積</label><input type="text" id="f_p1_area_total"></div>
+                        <div class="form-group"><label for="f_p1_height_noki">(9) 軒高</label><input type="text" id="f_p1_height_noki"></div>
+                        <div class="form-group"><label for="f_p1_height_max">(9) 最高高さ</label><input type="text" id="f_p1_height_max"></div>
+                        <div class="form-group full-width"><label for="f_p1_kakunin_kikan">(10) 確認交付機関</label><input type="text" id="f_p1_kakunin_kikan"></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 10px;"><span style="font-weight: bold; color: #1a365d;">【(11) 確認・計画通知】</span></div>
+                        <div class="form-group full-width"><label>交付年月日</label><div style="display: flex; gap: 8px; align-items: center;"><input type="text" id="f_p1_kakunin_era" style="width:80px;"><span>年</span><input type="text" id="f_p1_kakunin_month" style="width:45px;"><span>月</span><input type="text" id="f_p1_kakunin_day" style="width:45px;"><span>日</span></div></div>
+                        <div class="form-group"><label for="f_p1_kakunin_no_code">確認番号前半</label><input type="text" id="f_p1_kakunin_no_code"></div>
+                        <div class="form-group"><label for="f_p1_kakunin_no_num">確認番号後半</label><input type="text" id="f_p1_kakunin_no_num"></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 10px;"><span style="font-weight: bold; color: #1a365d;">【(12) 計画変更】</span></div>
+                        <div class="form-group full-width"><label>変更年月日</label><div style="display: flex; gap: 8px; align-items: center;"><input type="text" id="f_p1_change_era" style="width:80px;"><span>年</span><input type="text" id="f_p1_change_month" style="width:45px;"><span>月</span><input type="text" id="f_p1_change_day" style="width:45px;"><span>日</span></div></div>
+                        <div class="form-group"><label for="f_p1_change_no_code">変更番号前半</label><input type="text" id="f_p1_change_no_code"></div>
+                        <div class="form-group"><label for="f_p1_change_no_num">変更番号後半</label><input type="text" id="f_p1_change_no_num"></div>
+
+                        <div class="form-group"><label for="f_p1_route_x">(13) (X)ルート</label><input type="text" id="f_p1_route_x"></div>
+                        <div class="form-group"><label for="f_p1_route_y">(13) (Y)ルート</label><input type="text" id="f_p1_route_y"></div>
+                        <div class="form-group full-width"><label for="f_p1_biko">(14) 備考</label><textarea id="f_p1_biko" rows="2"></textarea></div>
+                    </div>
+                </div>
+
+                <!-- タブ2 -->
+                <div id="tab2" class="tab-content">
+                    <div class="form-grid">
+                        <div class="form-group"><label for="f_p2_cls">建築士資格級</label><input type="text" id="f_p2_cls"></div>
+                        <div class="form-group"><label for="f_p2_num">登録番号 (数字のみ)</label><input type="text" id="f_p2_num"></div>
+                        <div class="form-group full-width"><label for="f_p2_name">氏名</label><input type="text" id="f_p2_name"></div>
+                        <div class="form-group full-width"><label for="f_p2_org">監理組織</label><input type="text" id="f_p2_org"></div>
+                        <div class="form-group full-width"><label for="f_p2_focus">重点事項</label><textarea id="f_p2_focus" rows="3"></textarea></div>
+                        <div class="form-group full-width"><label for="f_p2_instruct">指示指導事項</label><textarea id="f_p2_instruct" rows="3"></textarea></div>
+                        <div class="form-group full-width"><label for="f_p2_opinion">総合意見</label><textarea id="f_p2_opinion" rows="3"></textarea></div>
+                    </div>
+                </div>
+
+                <!-- タブ3：その1 使用材料（木材 12行 区分/等級の丸囲み＆テキスト2入力仕様） -->
+                <div id="tab3" class="tab-content">
+                    <div class="table-form-container">
+                        <!-- 表題ヘッダー -->
+                        <div class="table-form-header">
+                            <div style="flex:1.0;">部位</div>
+                            <div style="flex:1.2;">樹種</div>
+                            <div style="flex:1.8;">材料</div>
+                            <div style="flex:3.0;">区分 / 等級 (丸囲み ＆ テキスト入力2つ)</div>
+                            <div style="flex:1.0; text-align:center;">変更の有無</div>
+                            <div style="flex:1.0; text-align:center;">適・否</div>
+                        </div>
+
+                        <!-- 12行ずらりと配置 -->
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_dodai1_bui" value="土台"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_dodai1_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_dodai1_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_dodai1_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="甲種">甲種</option><option value="乙種">乙種</option><option value="1級">1級</option><option value="2級">2級</option><option value="3級">3級</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option></select><input type="text" id="f_p3_dodai1_spec1" placeholder="テキスト①" style="flex:1;"><input type="text" id="f_p3_dodai1_spec2" placeholder="テキスト②" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_dodai1_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_dodai1_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_dodai2_bui" value="土台②"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_dodai2_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_dodai2_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_dodai2_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="甲種">甲種</option><option value="乙種">乙種</option><option value="1級">1級</option><option value="2級">2級</option><option value="3級">3級</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option></select><input type="text" id="f_p3_dodai2_spec1" placeholder="テキスト①" style="flex:1;"><input type="text" id="f_p3_dodai2_spec2" placeholder="テキスト②" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_dodai2_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_dodai2_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_hashira1_bui" value="柱①"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_hashira1_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_hashira1_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_hashira1_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="甲種">甲種</option><option value="乙種">乙種</option><option value="1級">1級</option><option value="2級">2級</option><option value="3級">3級</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option></select><input type="text" id="f_p3_hashira1_spec1" placeholder="E値等" style="flex:1;"><input type="text" id="f_p3_hashira1_spec2" placeholder="F値等" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_hashira1_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_hashira1_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_hashira2_bui" value="柱②"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_hashira2_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_hashira2_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_hashira2_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="甲種">甲種</option><option value="乙種">乙種</option><option value="1級">1級</option><option value="2級">2級</option><option value="3級">3級</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option></select><input type="text" id="f_p3_hashira2_spec1" placeholder="テキスト①" style="flex:1;"><input type="text" id="f_p3_hashira2_spec2" placeholder="テキスト②" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_hashira2_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_hashira2_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_hashira3_bui" value="柱③"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_hashira3_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_hashira3_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_hashira3_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="甲種">甲種</option><option value="乙種">乙種</option><option value="1級">1級</option><option value="2級">2級</option><option value="3級">3級</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option></select><input type="text" id="f_p3_hashira3_spec1" placeholder="テキスト①" style="flex:1;"><input type="text" id="f_p3_hashira3_spec2" placeholder="テキスト②" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_hashira3_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_hashira3_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_beam1_bui" value="横架材①"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_beam1_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_beam1_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_beam1_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="甲種">甲種</option><option value="乙種">乙種</option><option value="1級">1級</option><option value="2級">2級</option><option value="3級">3級</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option></select><input type="text" id="f_p3_beam1_spec1" placeholder="テキスト①" style="flex:1;"><input type="text" id="f_p3_beam1_spec2" placeholder="テキスト②" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_beam1_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_beam1_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_beam2_bui" value="横架材②"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_beam2_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_beam2_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_beam2_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="甲種">甲種</option><option value="乙種">乙種</option><option value="1級">1級</option><option value="2級">2級</option><option value="3級">3級</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option></select><input type="text" id="f_p3_beam2_spec1" placeholder="E値等" style="flex:1;"><input type="text" id="f_p3_beam2_spec2" placeholder="F値等" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_beam2_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_beam2_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_beam3_bui" value="横架材③"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_beam3_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_beam3_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_beam3_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="甲種">甲種</option><option value="乙種">乙種</option><option value="1級">1級</option><option value="2級">2級</option><option value="3級">3級</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option></select><input type="text" id="f_p3_beam3_spec1" placeholder="E値等" style="flex:1;"><input type="text" id="f_p3_beam3_spec2" placeholder="F値等" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_beam3_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_beam3_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_other1_bui" value="その他①"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_other1_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_other1_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_other1_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="甲種">甲種</option><option value="乙種">乙種</option><option value="1級">1級</option><option value="2級">2級</option><option value="3級">3級</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option></select><input type="text" id="f_p3_other1_spec1" placeholder="テキスト①" style="flex:1;"><input type="text" id="f_p3_other1_spec2" placeholder="テキスト②" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_other1_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_other1_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_other2_bui" value="その他②"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_other2_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_other2_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_other2_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="甲種">甲種</option><option value="乙種">乙種</option><option value="1級">1級</option><option value="2級">2級</option><option value="3級">3級</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option></select><input type="text" id="f_p3_other2_spec1" placeholder="テキスト①" style="flex:1;"><input type="text" id="f_p3_other2_spec2" placeholder="テキスト②" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_other2_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_other2_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_board1_bui" value="面材①"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_board1_tree" placeholder="品名"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_board1_mat" placeholder="構造用単板積層材等"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_board1_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option><option value="甲種">甲種</option><option value="乙種">乙種</option></select><input type="text" id="f_p3_board1_spec1" placeholder="厚さ等①" style="flex:1;"><input type="text" id="f_p3_board1_spec2" placeholder="厚さ等②" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_board1_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_board1_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:1.0;"><input type="text" id="f_p3_board2_bui" value="面材②"></div><div class="table-col" style="flex:1.2;"><input type="text" id="f_p3_board2_tree"></div><div class="table-col" style="flex:1.8;"><input type="text" id="f_p3_board2_mat"></div><div class="table-col" style="flex:3.0; display:flex; gap:4px;"><select id="f_p3_board2_spec_select" style="flex:1;"><option value="">(囲み無)</option><option value="特類">特類</option><option value="1類">1類</option><option value="2類">2類</option><option value="甲種">甲種</option><option value="乙種">乙種</option></select><input type="text" id="f_p3_board2_spec1" placeholder="テキスト①" style="flex:1;"><input type="text" id="f_p3_board2_spec2" placeholder="テキスト②" style="flex:1;"></div><div class="table-col" style="flex:1.0;"><select id="f_p3_board2_chg"><option value="無">無</option><option value="有">有</option></select></div><div class="table-col" style="flex:1.0;"><select id="f_p3_board2_fit"><option value="適">適</option><option value="否">否</option></select></div></div>
+
+                        <div class="form-group full-width" style="border-top: 1px solid #e2e8f0; padding-top: 12px; margin-top: 6px;">
+                            <label for="f_p3_opinion">【使用材料に関する所見】</label>
+                            <textarea id="f_p3_opinion" rows="3"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- タブ4：その2 使用材料（金物 1〜17は部位丸囲み、18〜23は部位テキスト） -->
+                <div id="tab4" class="tab-content">
+                    <div class="table-form-container">
+                        <!-- 金物表題ヘッダー -->
+                        <div class="table-form-header">
+                            <div style="flex:2.5;">① Zマーク金物名又は認定番号</div>
+                            <div style="flex:2.5;">規格・製品名</div>
+                            <div style="flex:2.0;">部位 (1〜17: 丸囲み選択 / 18〜23: テキスト)</div>
+                        </div>
+
+                        <!-- 1から17まで縦に配置 (部位は丸囲み選択) -->
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hd_no" placeholder="1. ホールダウン金物"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hd_spec" value="同等品"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_hd_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hd2_no" placeholder="2. 柱脚金物"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hd2_spec" value="同等品"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_hd2_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_tanZ_no" placeholder="3. 短ざく金物"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_tanZ_spec" value="同等品"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_tanZ_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hira_no" placeholder="4. ひら金物"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hira_spec" value="同等品"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_hira_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_kane_no" placeholder="5. かね折り金物"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_kane_spec" value="同等品"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_kane_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hineri_no" placeholder="6. ひねり金物"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hineri_spec" value="同等品"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_hineri_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_orimagari_no" placeholder="7. 折曲げ金物"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_orimagari_spec" value="同等品"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_orimagari_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_kura_no" placeholder="8. くら金物"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_kura_spec"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_kura_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_kado_no" placeholder="9. かど金物"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_kado_spec"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_kado_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_yamagata_no" placeholder="10. 山形プレート"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_yamagata_spec"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_yamagata_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hanego_no" placeholder="11. 羽子板ボルト"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hanego_spec"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_hanego_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hanepipe_no" placeholder="12. 羽子板パイプ"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hanepipe_spec"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_hanepipe_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hiuchi_no" placeholder="13. 火打金物"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_hiuchi_spec"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_hiuchi_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_anchor_no" placeholder="14. アンカーボルト"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_anchor_spec"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_anchor_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_kasugai_no" placeholder="15. かすがい"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_kasugai_spec"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_kasugai_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_techigai_no" placeholder="16. 手違いかすがい"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_techigai_spec"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_techigai_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <div class="table-form-row"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_suijaku_no" placeholder="17. 筋かいプレート"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_suijaku_spec"></div><div class="table-col" style="flex:2.0;"><select id="f_p4_suijaku_buwi_box"><option value="柱">柱 (丸囲み)</option><option value="梁">梁 (丸囲み)</option><option value="その他">その他 (丸囲み)</option></select></div></div>
+
+                        <!-- 空欄6項目 (部位はテキスト入力) -->
+                        <div class="table-form-row" style="background:#fff;"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank1_no" placeholder="18. 空欄金物 1"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank1_spec"></div><div class="table-col" style="flex:2.0;"><input type="text" id="f_p4_blank1_buwi_text" placeholder="部位テキスト"></div></div>
+
+                        <div class="table-form-row" style="background:#fff;"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank2_no" placeholder="19. 空欄金物 2"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank2_spec"></div><div class="table-col" style="flex:2.0;"><input type="text" id="f_p4_blank2_buwi_text" placeholder="部位テキスト"></div></div>
+
+                        <div class="table-form-row" style="background:#fff;"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank3_no" placeholder="20. 空欄金物 3"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank3_spec"></div><div class="table-col" style="flex:2.0;"><input type="text" id="f_p4_blank3_buwi_text" placeholder="部位テキスト"></div></div>
+
+                        <div class="table-form-row" style="background:#fff;"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank4_no" placeholder="21. 空欄金物 4"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank4_spec"></div><div class="table-col" style="flex:2.0;"><input type="text" id="f_p4_blank4_buwi_text" placeholder="部位テキスト"></div></div>
+
+                        <div class="table-form-row" style="background:#fff;"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank5_no" placeholder="22. 空欄金物 5"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank5_spec"></div><div class="table-col" style="flex:2.0;"><input type="text" id="f_p4_blank5_buwi_text" placeholder="部位テキスト"></div></div>
+
+                        <div class="table-form-row" style="background:#fff;"><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank6_no" placeholder="23. 空欄金物 6"></div><div class="table-col" style="flex:2.5;"><input type="text" id="f_p4_blank6_spec"></div><div class="table-col" style="flex:2.0;"><input type="text" id="f_p4_blank6_buwi_text" placeholder="部位テキスト"></div></div>
+
+                        <!-- 空欄の下：確認図書からの変更の有無 入力欄 -->
+                        <div class="form-group full-width" style="border-top: 2px solid #1a365d; padding-top: 14px; margin-top: 10px; background: #e2e8f0; padding: 12px; border-radius: 6px;">
+                            <label for="f_p4_all_chg" style="font-size: 14px; color: #1a365d;">【確認図書からの変更の有無】（金物表全体）</label>
+                            <input type="text" id="f_p4_all_chg" value="無" placeholder="無 または 変更内容テキスト">
+                        </div>
+
+                        <!-- 全29段 木造確認項目 -->
+                        <div class="form-group full-width" style="font-weight:bold; margin-top:20px; font-size: 15px; color: #1a365d;">【全29段 木造確認項目】</div>
+                        <div class="form-grid">
+                            <div class="form-group"><label>1-a 敷地・配置</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r1_a_seiko"><input type="text" id="f_p4_r1_a_kanri"></div></div>
+                            <div class="form-group"><label>1-b 地盤・基礎</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r1_b_seiko"><input type="text" id="f_p4_r1_b_kanri"></div></div>
+                            <div class="form-group"><label>1-c 擁壁・盛土</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r1_c_seiko"><input type="text" id="f_p4_r1_c_kanri"></div></div>
+                            <div class="form-group"><label>1-d 屋根・外壁</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r1_d_seiko"><input type="text" id="f_p4_r1_d_kanri"></div></div>
+                            <div class="form-group"><label>1-e 防火・避難</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r1_e_seiko"><input type="text" id="f_p4_r1_e_kanri"></div></div>
+                            <div class="form-group"><label>1-f 建築設備</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r1_f_seiko"><input type="text" id="f_p4_r1_f_kanri"></div></div>
+                            <div class="form-group"><label>1-g その他共通</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r1_g_seiko"><input type="text" id="f_p4_r1_g_kanri"></div></div>
+
+                            <div class="form-group"><label>2-a 土台・アンカー</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_a_seiko"><input type="text" id="f_p4_r2_a_kanri"></div></div>
+                            <div class="form-group"><label>2-b 柱・継手仕口</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_b_seiko"><input type="text" id="f_p4_r2_b_kanri"></div></div>
+                            <div class="form-group"><label>2-c 筋かい・金物</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_c_seiko"><input type="text" id="f_p4_r2_c_kanri"></div></div>
+                            <div class="form-group"><label>2-d 面材軸組</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_d_seiko"><input type="text" id="f_p4_r2_d_kanri"></div></div>
+                            <div class="form-group"><label>2-e 横架材継手</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_e_seiko"><input type="text" id="f_p4_r2_e_kanri"></div></div>
+                            <div class="form-group"><label>2-f 床組・火打</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_f_seiko"><input type="text" id="f_p4_r2_f_kanri"></div></div>
+                            <div class="form-group"><label>2-g 小屋組・小屋筋かい</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_g_seiko"><input type="text" id="f_p4_r2_g_kanri"></div></div>
+                            <div class="form-group"><label>2-h 防腐・防蟻</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_h_seiko"><input type="text" id="f_p4_r2_h_kanri"></div></div>
+                            <div class="form-group"><label>2-i 住宅性能</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_i_seiko"><input type="text" id="f_p4_r2_i_kanri"></div></div>
+                            <div class="form-group"><label>2-j 耐震性能</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_j_seiko"><input type="text" id="f_p4_r2_j_kanri"></div></div>
+                            <div class="form-group"><label>2-k 接合部金物</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_k_seiko"><input type="text" id="f_p4_r2_k_kanri"></div></div>
+                            <div class="form-group"><label>2-l 耐力壁配置</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_l_seiko"><input type="text" id="f_p4_r2_l_kanri"></div></div>
+                            <div class="form-group"><label>2-m 屋根葺材</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_m_seiko"><input type="text" id="f_p4_r2_m_kanri"></div></div>
+                            <div class="form-group"><label>2-n 現場完了確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r2_n_seiko"><input type="text" id="f_p4_r2_n_kanri"></div></div>
+
+                            <div class="form-group"><label>3-a 基礎・土台</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r3_a_seiko"><input type="text" id="f_p4_r3_a_kanri"></div></div>
+                            <div class="form-group"><label>3-b 耐力壁・枠組</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r3_b_seiko"><input type="text" id="f_p4_r3_b_kanri"></div></div>
+                            <div class="form-group"><label>3-c 床組・頭つなぎ</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r3_c_seiko"><input type="text" id="f_p4_r3_c_kanri"></div></div>
+                            <div class="form-group"><label>3-d 小屋組・屋根</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r3_d_seiko"><input type="text" id="f_p4_r3_d_kanri"></div></div>
+                            <div class="form-group"><label>3-e 釘打・金物</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r3_e_seiko"><input type="text" id="f_p4_r3_e_kanri"></div></div>
+                            <div class="form-group"><label>3-f 防腐・防蟻</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r3_f_seiko"><input type="text" id="f_p4_r3_f_kanri"></div></div>
+                            <div class="form-group"><label>3-g その他枠組</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r3_g_seiko"><input type="text" id="f_p4_r3_g_kanri"></div></div>
+
+                            <div class="form-group full-width"><label>4. 丸太組・その他構造</label><div style="display:flex; gap:6px;"><input type="text" id="f_p4_r4_a_seiko"><input type="text" id="f_p4_r4_a_kanri"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- タブ5 (様式4 その1 鉄筋・コンクリート) -->
+                <div id="tab5" class="tab-content">
+                    <div class="form-grid">
+                        <div class="form-group full-width" style="font-weight:bold; font-size:15px; color:#1a365d;">【コンクリートの試験結果報告 (様式4 その1 下段)】</div>
+                        
+                        <div class="form-group full-width" style="background:#e2e8f0; padding:8px 12px; font-weight:bold; border-radius:4px;">NO.1 施工箇所</div>
+                        <div class="form-group"><label for="f_p5_c1_bui">打込み箇所 (丸囲み)</label><select id="f_p5_c1_bui"><option value="耐圧盤">耐圧盤</option><option value="階立上り">階立上り</option><option value="無">なし</option></select></div>
+                        <div class="form-group"><label for="f_p5_c1_period_start">打込み期間 開始</label><input type="text" id="f_p5_c1_period_start" value="R6.10.17"></div>
+                        <div class="form-group"><label for="f_p5_c1_fc">Fc (N/m㎡)</label><input type="text" id="f_p5_c1_fc" value="21"></div>
+                        <div class="form-group"><label for="f_p5_c1_fq">Fq (N/m㎡)</label><input type="text" id="f_p5_c1_fq" value="27"></div>
+                        <div class="form-group"><label for="f_p5_c1_yousei">養生方法</label><input type="text" id="f_p5_c1_yousei" value="標準"></div>
+                        <div class="form-group"><label for="f_p5_c1_hantei74">判定強度 (令74条)</label><input type="text" id="f_p5_c1_hantei74" value="32.8"></div>
+                        <div class="form-group"><label for="f_p5_c1_kikan">試験機関名</label><input type="text" id="f_p5_c1_kikan" value="三友エンジニヤリング株式会社"></div>
+                        <div class="form-group"><label for="f_p5_c1_kikan_period_start">試験期間 開始</label><input type="text" id="f_p5_c1_kikan_period_start" value="R6.11.14"></div>
+                        <div class="form-group"><label for="f_p5_c1_futekikaku">不適格箇所 (丸囲み)</label><select id="f_p5_c1_futekikaku"><option value="無">無</option><option value="有">有</option></select></div>
+                        <div class="form-group"><label for="f_p5_c1_gohi">合否判定 (丸囲み)</label><select id="f_p5_c1_gohi"><option value="合">合</option><option value="否">否</option></select></div>
+
+                        <div class="form-group full-width" style="background:#e2e8f0; padding:8px 12px; font-weight:bold; border-radius:4px; margin-top:10px;">NO.2 施工箇所</div>
+                        <div class="form-group"><label for="f_p5_c2_bui">打込み箇所 (丸囲み)</label><select id="f_p5_c2_bui"><option value="階立上り">階立上り</option><option value="耐圧盤">耐圧盤</option><option value="無">なし</option></select></div>
+                        <div class="form-group"><label for="f_p5_c2_period_start">打込み期間 開始</label><input type="text" id="f_p5_c2_period_start" value="R6.10.15"></div>
+                        <div class="form-group"><label for="f_p5_c2_fc">Fc (N/m㎡)</label><input type="text" id="f_p5_c2_fc" value="21"></div>
+                        <div class="form-group"><label for="f_p5_c2_fq">Fq (N/m㎡)</label><input type="text" id="f_p5_c2_fq" value="27"></div>
+                        <div class="form-group"><label for="f_p5_c2_yousei">養生方法</label><input type="text" id="f_p5_c2_yousei" value="標準"></div>
+                        <div class="form-group"><label for="f_p5_c2_hantei74">判定強度 (令74条)</label><input type="text" id="f_p5_c2_hantei74" value="32.9"></div>
+                        <div class="form-group"><label for="f_p5_c2_kikan">試験機関名</label><input type="text" id="f_p5_c2_kikan" value="三友エンジニヤリング株式会社"></div>
+                        <div class="form-group"><label for="f_p5_c2_kikan_period_start">試験期間 開始</label><input type="text" id="f_p5_c2_kikan_period_start" value="R6.11.12"></div>
+                        <div class="form-group"><label for="f_p5_c2_futekikaku">不適格箇所 (丸囲み)</label><select id="f_p5_c2_futekikaku"><option value="無">無</option><option value="有">有</option></select></div>
+                        <div class="form-group"><label for="f_p5_c2_gohi">合否判定 (丸囲み)</label><select id="f_p5_c2_gohi"><option value="合">合</option><option value="否">否</option></select></div>
+
+                        <div class="form-group full-width" style="background:#e2e8f0; padding:8px 12px; font-weight:bold; border-radius:4px; margin-top:10px;">コンクリート 試験確認欄 (合計)</div>
+                        <div class="form-group"><label for="f_p5_c_count_act">試験回数 (実施)</label><input type="text" id="f_p5_c_count_act" value="6"></div>
+                    </div>
+                </div>
+
+                <!-- タブ6 (様式4 その2 基礎・鉄筋コンクリート造部分等の確認項目) -->
+                <div id="tab6" class="tab-content">
+                    <div class="form-grid">
+                        <div class="form-group full-width" style="font-weight:bold; font-size:15px; color:#1a365d;">【基礎・鉄筋コンクリート造部分等の確認項目 (様式4 その2)】</div>
+
+                        <!-- 6面 (P1) カテゴリ -->
+                        <div class="form-group full-width" style="background:#e2e8f0; padding:8px 12px; font-weight:bold; border-radius:4px;">6面: ①全体・②地盤・基礎・③柱</div>
+
+                        <div class="form-group"><label>①-a 柱、はり、壁、スラブ位置</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_all_a_seiko" placeholder="施工者"><input type="text" id="f_p6_all_a_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>①-b かぶり厚さの確保</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_all_b_seiko" placeholder="施工者"><input type="text" id="f_p6_all_b_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>①-c 鉄筋の材質(JIS規格)</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_all_c_seiko" placeholder="施工者"><input type="text" id="f_p6_all_c_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>①-d コンクリート材質(JIS)</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_all_d_seiko" placeholder="施工者"><input type="text" id="f_p6_all_d_kanri" placeholder="監理者"></div></div>
+
+                        <div class="form-group"><label>②-a 支持地盤の位置・地耐力</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_a_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_a_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-b くいの支持地盤・種類</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_b_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_b_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-c 場所打ちくい工法・長さ</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_c_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_c_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-d PCくい材料・工法</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_d_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_d_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-e 鋼管くい材料・工法</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_e_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_e_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-f 連続地中壁</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_f_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_f_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-g 評価工法等のくい</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_g_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_g_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-h くい施工中の水の状況</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_h_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_h_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-i 偏心の状況</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_i_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_i_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-j 地盤改良材料・工法</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_j_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_j_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-k 地盤アンカーの方向</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_k_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_k_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-l フーチングの種類・部材</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_l_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_l_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-m べた基礎の種類・部材</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_m_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_m_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-n 連続基礎の種類・部材</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_n_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_n_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-o 独立基礎の種類・部材</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_o_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_o_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-p 地中ばり断面寸法・主筋</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_p_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_p_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>②-q 打設計画・コンクリート</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_jiban_q_seiko" placeholder="施工者"><input type="text" id="f_p6_jiban_q_kanri" placeholder="監理者"></div></div>
+
+                        <div class="form-group"><label>③-a 柱寸法・主筋径・本数</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_hashira_a_seiko" placeholder="施工者"><input type="text" id="f_p6_hashira_a_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>③-b 2段筋の位置(間隔)</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_hashira_b_seiko" placeholder="施工者"><input type="text" id="f_p6_hashira_b_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>③-c 柱頭鉄筋の止まり高さ</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_hashira_c_seiko" placeholder="施工者"><input type="text" id="f_p6_hashira_c_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>③-d 最下階主筋の定着確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_hashira_d_seiko" placeholder="施工者"><input type="text" id="f_p6_hashira_d_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>③-e 主筋の継手位置及び長さ</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_hashira_e_seiko" placeholder="施工者"><input type="text" id="f_p6_hashira_e_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>③-f 柱筋出隅部フック確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_hashira_f_seiko" placeholder="施工者"><input type="text" id="f_p6_hashira_f_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>③-g 打増しの補強筋確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_hashira_g_seiko" placeholder="施工者"><input type="text" id="f_p6_hashira_g_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>③-h 帯筋径・間隔・本数</label><div style="display:flex; gap:6px;"><input type="text" id="f_p6_hashira_h_seiko" placeholder="施工者"><input type="text" id="f_p6_hashira_h_kanri" placeholder="監理者"></div></div>
+
+                        <!-- 7面 (P2) カテゴリ -->
+                        <div class="form-group full-width" style="background:#e2e8f0; padding:8px 12px; font-weight:bold; border-radius:4px; margin-top:10px;">7面: ④はり・⑤スラブ・⑥壁・⑦その他</div>
+
+                        <div class="form-group"><label>④-i 主筋絞り部・折曲げ部</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_i_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_i_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-j 仕口部分の帯筋配置</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_j_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_j_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-k 第1帯筋・拘束帯筋</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_k_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_k_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-l 帯筋フック・溶接形状</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_l_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_l_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-a はり断面寸法・主筋径</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_a_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_a_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-b 中吊り筋の間隔確保</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_b_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_b_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-c はり筋の定着長さ</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_c_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_c_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-d 重ね継手の位置と長さ</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_d_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_d_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-e はり筋出隅フック確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_e_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_e_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-f 打増し・貫通孔補強</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_f_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_f_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-g あばら筋の径・本数</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_g_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_g_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-h あばら筋フック形状</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_h_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_h_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-i2 片持ちはり主筋定着</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_i2_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_i2_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>④-j2 小ばり配筋・定着</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_hari_j2_seiko" placeholder="施工者"><input type="text" id="f_p7_hari_j2_kanri" placeholder="監理者"></div></div>
+
+                        <div class="form-group"><label>⑤-a スラブ厚さ・鉄筋径</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_surabu_a_seiko" placeholder="施工者"><input type="text" id="f_p7_surabu_a_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑤-b 主筋配置の確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_surabu_b_seiko" placeholder="施工者"><input type="text" id="f_p7_surabu_b_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑤-c 定着の長さと方法</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_surabu_c_seiko" placeholder="施工者"><input type="text" id="f_p7_surabu_c_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑤-d 片持スラブの定着</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_surabu_d_seiko" placeholder="施工者"><input type="text" id="f_p7_surabu_d_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑤-e 継手の位置と長さ</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_surabu_e_seiko" placeholder="施工者"><input type="text" id="f_p7_surabu_e_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑤-f 床スラブ出入隅部補強</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_surabu_f_seiko" placeholder="施工者"><input type="text" id="f_p7_surabu_f_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑤-g 開口部補強配筋確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_surabu_g_seiko" placeholder="施工者"><input type="text" id="f_p7_surabu_g_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑤-h 階段部配筋と補強筋</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_surabu_h_seiko" placeholder="施工者"><input type="text" id="f_p7_surabu_h_kanri" placeholder="監理者"></div></div>
+
+                        <div class="form-group"><label>⑥-a 壁厚・鉄筋径・ピッチ</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_kabe_a_seiko" placeholder="施工者"><input type="text" id="f_p7_kabe_a_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑥-b 定着確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_kabe_b_seiko" placeholder="施工者"><input type="text" id="f_p7_kabe_b_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑥-c 重ね継手位置・長さ</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_kabe_c_seiko" placeholder="施工者"><input type="text" id="f_p7_kabe_c_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑥-d 開口補強配筋確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_kabe_d_seiko" placeholder="施工者"><input type="text" id="f_p7_kabe_d_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑥-e スリット位置・形状</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_kabe_e_seiko" placeholder="施工者"><input type="text" id="f_p7_kabe_e_kanri" placeholder="監理者"></div></div>
+
+                        <div class="form-group"><label>⑦-a 設備配管の配置確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_sonota_a_seiko" placeholder="施工者"><input type="text" id="f_p7_sonota_a_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑦-b ガス圧接 膨らみ径</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_sonota_b_seiko" placeholder="施工者"><input type="text" id="f_p7_sonota_b_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑦-c 圧接部の検査</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_sonota_c_seiko" placeholder="施工者"><input type="text" id="f_p7_sonota_c_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑦-d 特殊継手 認定工法</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_sonota_d_seiko" placeholder="施工者"><input type="text" id="f_p7_sonota_d_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑦-e 認定品以外のモルタル</label><div style="display:flex; gap:6px;"><input type="text" id="f_p7_sonota_e_seiko" placeholder="施工者"><input type="text" id="f_p7_sonota_e_kanri" placeholder="監理者"></div></div>
+
+                        <!-- 8面 (P3) カテゴリ -->
+                        <div class="form-group full-width" style="background:#e2e8f0; padding:8px 12px; font-weight:bold; border-radius:4px; margin-top:10px;">8面: 型枠・躯体・EXP.J・PCa・プレストレス・屋根ふき・設備</div>
+
+                        <div class="form-group"><label>⑦-f 型枠及び支柱締付け</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_sonota_f_seiko" placeholder="施工者"><input type="text" id="f_p8_sonota_f_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑦-g ジャンカ処理</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_sonota_g_seiko" placeholder="施工者"><input type="text" id="f_p8_sonota_g_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑦-h 躯体寸法の確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_sonota_h_seiko" placeholder="施工者"><input type="text" id="f_p8_sonota_h_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑦-i 型枠支柱存置期間</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_sonota_i_seiko" placeholder="施工者"><input type="text" id="f_p8_sonota_i_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑦-j 打設後養生の確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_sonota_j_seiko" placeholder="施工者"><input type="text" id="f_p8_sonota_j_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>⑦-k コンクリート調合強度</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_sonota_k_seiko" placeholder="施工者"><input type="text" id="f_p8_sonota_k_kanri" placeholder="監理者"></div></div>
+
+                        <div class="form-group"><label>EXP.J-l 位置・間隔確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_expj_l_seiko" placeholder="施工者"><input type="text" id="f_p8_expj_l_kanri" placeholder="監理者"></div></div>
+
+                        <div class="form-group"><label>PCa-m 調合強度確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pca_m_seiko" placeholder="施工者"><input type="text" id="f_p8_pca_m_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>PCa-n 鉄筋配筋確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pca_n_seiko" placeholder="施工者"><input type="text" id="f_p8_pca_n_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>PCa-o かぶり厚さ確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pca_o_seiko" placeholder="施工者"><input type="text" id="f_p8_pca_o_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>PCa-p 寸法精度確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pca_p_seiko" placeholder="施工者"><input type="text" id="f_p8_pca_p_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>PCa-q 接合・緊結確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pca_q_seiko" placeholder="施工者"><input type="text" id="f_p8_pca_q_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>PCa-r 製品検査結果</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pca_r_seiko" placeholder="施工者"><input type="text" id="f_p8_pca_r_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>PCa-s 建方後構造支障</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pca_s_seiko" placeholder="施工者"><input type="text" id="f_p8_pca_s_kanri" placeholder="監理者"></div></div>
+
+                        <div class="form-group"><label>PC-t 定着方法の確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pc_t_seiko" placeholder="施工者"><input type="text" id="f_p8_pc_t_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>PC-u 緊張材料強度</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pc_u_seiko" placeholder="施工者"><input type="text" id="f_p8_pc_u_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>PC-v 導入時PC強度</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pc_v_seiko" placeholder="施工者"><input type="text" id="f_p8_pc_v_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>PC-w 導入張力確認</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_pc_w_seiko" placeholder="施工者"><input type="text" id="f_p8_pc_w_kanri" placeholder="監理者"></div></div>
+
+                        <div class="form-group"><label>屋根-x 屋根ふき材・外装</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_yane_x_seiko" placeholder="施工者"><input type="text" id="f_p8_yane_x_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>屋根-y 特定天井構造方法</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_yane_y_seiko" placeholder="施工者"><input type="text" id="f_p8_yane_y_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>屋根-z 特定天井腐食劣化</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_yane_z_seiko" placeholder="施工者"><input type="text" id="f_p8_yane_z_kanri" placeholder="監理者"></div></div>
+
+                        <div class="form-group"><label>設備-aa 昇降機構造強度</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_setsubi_aa_seiko" placeholder="施工者"><input type="text" id="f_p8_setsubi_aa_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>設備-ab 昇降機以外設備</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_setsubi_ab_seiko" placeholder="施工者"><input type="text" id="f_p8_setsubi_ab_kanri" placeholder="監理者"></div></div>
+                        <div class="form-group"><label>設備-ac 屋上水槽等</label><div style="display:flex; gap:6px;"><input type="text" id="f_p8_setsubi_ac_seiko" placeholder="施工者"><input type="text" id="f_p8_setsubi_ac_kanri" placeholder="監理者"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- モーダルフッター -->
+            <div class="modal-footer">
+                <div>
+                    <button class="btn-reset" data-action="form-reset" style="background:#e53e3e; color:#fff; border:none; padding:9px 16px; font-weight:bold; border-radius:5px; cursor:pointer;">🔄 初期データに戻す</button>
+                </div>
+                <div class="modal-footer-right">
+                    <button class="btn-json-export" data-action="json-export">💾 JSON保存</button>
+                    <button class="btn-json-import" data-action="json-import-trigger">📂 JSON読込</button>
+                    <button class="btn-cancel" data-action="modal-close">キャンセル</button>
+                    <button class="btn-apply" data-action="form-apply">帳票に反映</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+  </div><!-- /#modePaneSeko -->
+
   <script src="cover-renderer.js?v=1.1.0"></script>
   <script src="pdf-engine.js?v=1.1.0"></script>
-  <script src="app.js?v=1.1.0"></script>
-  <script src="policy-generator.js?v=1.1.1"></script>
+  <script src="kakunin-parser.js?v=1.0.0"></script>
+  <script src="safety-cert.js?v=1.0.0"></script>
+  <script src="seko/defaultData.js?v=4.2"></script>
+  <script src="seko/StorageService.js?v=4.2"></script>
+  <script src="seko/PositionCalculator.js?v=4.2"></script>
+  <script src="seko/DragController.js?v=4.2"></script>
+  <script src="seko/ModalController.js?v=4.2"></script>
+  <script src="seko/seko-main.js?v=4.2"></script>
+  <script src="app.js?v=1.2.0"></script>
+  <script src="policy-generator.js?v=1.2.0"></script>
 </body>
 
 </html>

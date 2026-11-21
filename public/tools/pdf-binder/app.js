@@ -39,7 +39,17 @@
     bindCoverLivePreview();
     bindNgControls();
     bindBuildControls();
+    bindSharedKakuninBar();
     loadOfficeProfile();
+    if (window.SafetyCertTool) window.SafetyCertTool.init();
+
+    // すでに保存された確認申請書データがあれば復元表示
+    if (window.KakuninParser) {
+      const savedShared = window.KakuninParser.getSharedData();
+      if (savedShared) {
+        renderSharedKakuninStatus(savedShared);
+      }
+    }
 
     $('btnResetAll').addEventListener('click', () => {
       if (confirm('読み込み済みのPDFと設定をすべてリセットしますか？')) {
@@ -142,7 +152,29 @@
       state.previewPageInfo = null;
 
       // 新表紙フォームへ自動抽出値を反映
+      state.a4CoverData = result.coverData;
       applyExtractedCoverData(result.coverData);
+
+      // 確認申請書が既に読み込まれている場合は確認申請書を最優先で上書き維持し、不整合チェックを実行
+      const existingKakunin = window.KakuninParser ? window.KakuninParser.getSharedData() : null;
+      if (existingKakunin) {
+        window.KakuninParser.applyToAllTabs(existingKakunin);
+        checkAndRenderMismatches();
+      } else if (window.KakuninParser && result.coverData) {
+        const cd = result.coverData;
+        const areaM = (cd.area || '').match(/(\d+\.\d{1,2}|\d+)/);
+        const floorM = (cd.structure || '').match(/(\d+)/);
+        window.KakuninParser.applyToAllTabs({
+          projectName: cd.projectName || '',
+          address: cd.address || '',
+          usage: cd.usage || '',
+          totalArea: areaM ? areaM[1] : '',
+          storiesAbove: floorM ? floorM[1] : '',
+          structure: '木造',
+          officeName: cd.officeName || '',
+          designerName: cd.designerName || '',
+        });
+      }
 
       // NGバッジ更新
       updateNgBadge();
@@ -1153,6 +1185,137 @@
     } catch {
       return null;
     }
+  }
+
+  function bindSharedKakuninBar() {
+    const dropBox = $('sharedKakuninDrop');
+    const fileInput = $('inputSharedKakuninPdf');
+    const btnReapply = $('btnSharedReapply');
+    const btnClear = $('btnSharedClear');
+    if (!dropBox || !fileInput) return;
+
+    const handleFile = async (file) => {
+      if (!file || !file.name.toLowerCase().endsWith('.pdf')) return;
+      const statusEl = $('sharedKakuninStatus');
+      if (statusEl) {
+        statusEl.classList.remove('hidden');
+        statusEl.innerHTML = `⏳ <strong>${escapeHtml(file.name)}</strong> を解析中...`;
+      }
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const data = await window.KakuninParser.parseKakuninPdf(bytes, (msg) => {
+          if (statusEl) statusEl.innerHTML = `⏳ ${escapeHtml(msg)}`;
+        });
+        data.fileName = file.name;
+        window.KakuninParser.saveSharedData(data);
+        window.KakuninParser.applyToAllTabs(data);
+        renderSharedKakuninStatus(data);
+        checkAndRenderMismatches();
+      } catch (err) {
+        console.error(err);
+        if (statusEl) statusEl.innerHTML = `❌ 確認申請書解析エラー: ${escapeHtml(err.message)}`;
+      }
+    };
+
+    dropBox.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      fileInput.click();
+    });
+    dropBox.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropBox.classList.add('drag-over');
+    });
+    dropBox.addEventListener('dragleave', () => dropBox.classList.remove('drag-over'));
+    dropBox.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropBox.classList.remove('drag-over');
+      if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) handleFile(fileInput.files[0]);
+      fileInput.value = '';
+    });
+
+    if (btnReapply) {
+      btnReapply.addEventListener('click', () => {
+        const d = window.KakuninParser?.getSharedData();
+        if (d) {
+          window.KakuninParser.applyToAllTabs(d);
+          renderSharedKakuninStatus(d, '全タブへ再反映しました');
+        }
+      });
+    }
+    if (btnClear) {
+      btnClear.addEventListener('click', () => {
+        window.KakuninParser?.clearSharedData();
+        const statusEl = $('sharedKakuninStatus');
+        if (statusEl) {
+          statusEl.classList.add('hidden');
+          statusEl.innerHTML = '';
+        }
+        if (btnReapply) btnReapply.classList.add('hidden');
+        if (btnClear) btnClear.classList.add('hidden');
+        const warnEl = $('sharedMismatchWarning');
+        if (warnEl) {
+          warnEl.classList.add('hidden');
+          warnEl.innerHTML = '';
+        }
+      });
+    }
+  }
+
+  function checkAndRenderMismatches() {
+    const warnEl = $('sharedMismatchWarning');
+    if (!warnEl || !window.KakuninParser) return;
+
+    const kakunin = window.KakuninParser.getSharedData();
+    const atCover = state.a4CoverData;
+    if (!kakunin || !atCover) {
+      warnEl.classList.add('hidden');
+      warnEl.innerHTML = '';
+      return;
+    }
+
+    const issues = window.KakuninParser.detectInconsistencies(kakunin, atCover);
+    if (!issues.length) {
+      warnEl.classList.add('hidden');
+      warnEl.innerHTML = '';
+      return;
+    }
+
+    const itemsHtml = issues
+      .map(
+        (it) =>
+          `<li><strong>${escapeHtml(it.field)}</strong>：確認申請書「<code>${escapeHtml(it.kakunin)}</code>」 ≠ 構造計算書「<code>${escapeHtml(it.calc)}</code>」</li>`
+      )
+      .join('');
+
+    warnEl.innerHTML = `
+      <strong class="warn-title">⚠️ 確認申請書（最優先）と構造計算書（ARCHITREND ZERO）の間で ${issues.length} 件の不整合が検出されました</strong>
+      <div>※ 確認申請書の内容を最優先として各タブへ反映しています。構造計算書側の修正・確認を行ってください。</div>
+      <ul class="shared-mismatch-list">${itemsHtml}</ul>
+    `;
+    warnEl.classList.remove('hidden');
+  }
+
+  function renderSharedKakuninStatus(data, extraNote) {
+    const statusEl = $('sharedKakuninStatus');
+    const btnReapply = $('btnSharedReapply');
+    const btnClear = $('btnSharedClear');
+    if (!statusEl || !data) return;
+
+    const parts = [
+      data.projectName ? `物件名: <strong>${escapeHtml(data.projectName)}</strong>` : '',
+      data.address ? `場所: ${escapeHtml(data.address)}` : '',
+      data.structure ? `${escapeHtml(data.structure)}${data.storiesAbove ? ` 地上${escapeHtml(data.storiesAbove)}階` : ''}` : '',
+      data.totalArea ? `延べ ${escapeHtml(data.totalArea)}㎡` : '',
+      data.ownerName ? `建築主: ${escapeHtml(data.ownerName)}` : '',
+    ].filter(Boolean);
+
+    statusEl.classList.remove('hidden');
+    statusEl.innerHTML = `✅ 確認申請書連携中${extraNote ? `（${escapeHtml(extraNote)}）` : ''}: ${parts.join(' ／ ') || '読込完了'}`;
+    if (btnReapply) btnReapply.classList.remove('hidden');
+    if (btnClear) btnClear.classList.remove('hidden');
   }
 
   document.addEventListener('DOMContentLoaded', init);

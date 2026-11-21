@@ -21,22 +21,30 @@
   }
 
   /**
-   * ヘッダー直下の2大モード切替タブ（計算書PDF統合・製本 ⇔ 構造上の特徴・設計方針 作成）
+   * ヘッダー直下の4大モード切替タブ
+   * （計算書PDF統合・製本 ⇔ 設計方針 ⇔ 構造安全証明書 ⇔ 東京都 施工結果報告書）
    */
   function bindModeTabs() {
     const modeTabs = document.querySelectorAll('.mode-switch-btn');
-    const pdfPane = $('modePanePdfBinder');
-    const policyPane = $('modePaneDesignPolicy');
-    if (!modeTabs.length || !pdfPane || !policyPane) return;
+    const panes = {
+      pdf: $('modePanePdfBinder'),
+      policy: $('modePaneDesignPolicy'),
+      safety: $('modePaneSafetyCert'),
+      seko: $('modePaneSeko'),
+    };
+    if (!modeTabs.length) return;
 
     modeTabs.forEach((btn) => {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.mode;
         modeTabs.forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
-        pdfPane.classList.toggle('hidden', mode !== 'pdf');
-        policyPane.classList.toggle('hidden', mode !== 'policy');
+        Object.keys(panes).forEach((k) => {
+          if (panes[k]) panes[k].classList.toggle('hidden', k !== mode);
+        });
         if (mode === 'policy') {
           renderPolicyText();
+        } else if (mode === 'safety' && window.SafetyCertTool) {
+          window.SafetyCertTool.updatePreview();
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });

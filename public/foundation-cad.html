@@ -80,14 +80,19 @@
     <aside class="w-88 bg-slate-800/90 p-3.5 border-r border-slate-700 text-xs space-y-3.5 shrink-0 overflow-y-auto max-h-full pb-28">
       
       <!-- 現在選択中の符号表示 -->
-      <div class="bg-blue-950/70 p-2.5 rounded border border-blue-600/60 flex items-center justify-between">
-        <div>
-          <span class="text-[10px] text-blue-300 block font-sans">編集中符号</span>
-          <span class="text-base font-bold text-white" id="lblCurrentSign">FG1</span>
-        </div>
-        <div class="flex gap-1.5">
-          <button id="btnCloneBeam" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 text-[10px] rounded text-slate-200">複製</button>
-          <button id="btnDeleteBeam" class="px-2 py-1 bg-rose-900/60 hover:bg-rose-800 text-[10px] rounded text-rose-200 hidden">削除</button>
+      <div class="bg-blue-950/70 p-2.5 rounded border border-blue-600/60 space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="flex-1 mr-2">
+            <span class="text-[10px] text-blue-300 block font-sans">編集中符号（編集可）</span>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <input type="text" id="beamTitleInput" value="FG1" maxlength="20" class="w-28 bg-slate-900 border border-blue-500/70 rounded px-2 py-0.5 text-sm font-bold text-white focus:outline-none focus:border-cyan-400" placeholder="例: FG1">
+              <span class="text-[11px] font-semibold text-blue-200 truncate" id="lblCurrentSignSpec">FG1仕様</span>
+            </div>
+          </div>
+          <div class="flex gap-1.5 shrink-0">
+            <button id="btnCloneBeam" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 text-[10px] rounded text-slate-200">複製</button>
+            <button id="btnDeleteBeam" class="px-2 py-1 bg-rose-900/60 hover:bg-rose-800 text-[10px] rounded text-rose-200 hidden">削除</button>
+          </div>
         </div>
       </div>
 
@@ -97,7 +102,8 @@
         <div>
           <label class="block text-slate-400 mb-0.5">準拠仕様</label>
           <select id="beamBaseSpec" class="w-full bg-slate-800 border border-slate-600 rounded px-1.5 py-1 font-bold text-xs text-amber-300">
-            <option value="FG1">FG1仕様 (外周/ポーチ・ハンチ形式)</option>
+            <option value="FG1">FG1仕様 (外周/ポーチ・片側ハンチ形式)</option>
+            <option value="FG1_BOTH">FG1両側ハンチ仕様 (両側スラブ連続・両側ハンチ)</option>
             <option value="FG2">FG2仕様 (内部・両側スラブ連続T型形式)</option>
           </select>
         </div>
@@ -114,6 +120,7 @@
             <label class="block text-slate-400 mb-0.5">底盤幅形式</label>
             <select id="baseToeWidthType" class="w-full bg-slate-800 border border-slate-600 rounded px-1.5 py-1 font-bold text-xs text-cyan-300">
               <option value="fixed250">250mm固定 (並列3本まで/2段筋NG)</option>
+              <option value="fixed300">300mm固定 (並列3本まで/2段筋NG)</option>
               <option value="matchStem">立上り幅と同寸 (並列NG/縦2段まで)</option>
             </select>
           </div>
@@ -198,6 +205,22 @@
             <span class="font-bold text-cyan-400" id="txtLeveler">10 mm</span>
           </div>
           <input type="range" id="levelerT" min="0" max="30" step="5" value="10" class="w-full">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-600/60">
+          <div>
+            <label class="block text-slate-400 mb-0.5">通り芯位置</label>
+            <select id="centerLinePos" class="w-full bg-slate-800 border border-slate-600 rounded px-1.5 py-1 font-bold text-xs text-emerald-300">
+              <option value="stemCenter">立上り中心</option>
+              <option value="baseCenter">底盤(ベース)中心</option>
+              <option value="outFace">立上り外面 (0mm)</option>
+              <option value="custom">任意オフセット(mm)</option>
+            </select>
+          </div>
+          <div id="wrapCenterLineOffset" class="hidden">
+            <label class="block text-slate-400 mb-0.5">外面からの距離(mm)</label>
+            <input type="number" id="centerLineOffset" value="75" min="-200" max="400" step="5" class="w-full bg-slate-800 border border-slate-600 rounded px-1.5 py-1 font-mono text-xs text-emerald-300">
+          </div>
         </div>
       </div>
 

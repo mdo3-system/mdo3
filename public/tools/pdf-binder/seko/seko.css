@@ -1,0 +1,856 @@
+/* 画面上部ツールバー */
+.seko-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    height: 54px;
+    background: #1a365d;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    z-index: 9999;
+}
+
+#modePaneSeko .toolbar-title {
+    font-size: 15px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+#modePaneSeko .version-badge {
+    background: #e53e3e;
+    color: #fff;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-weight: bold;
+}
+
+#modePaneSeko .toolbar-buttons {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+#modePaneSeko .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255,255,255,0.1);
+    padding: 3px 6px;
+    border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.2);
+}
+
+#modePaneSeko .toolbar-select {
+    padding: 6px 8px;
+    font-size: 12px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e0;
+    background: #fff;
+    color: #2d3748;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.btn-drag-toggle {
+    background: #2b6cb0;
+    color: #fff;
+    border: none;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.btn-drag-toggle.active {
+    background: #d69e2e;
+    box-shadow: 0 0 0 2px #fff;
+}
+
+.btn-align-action {
+    background: #319795;
+    color: #fff;
+    border: none;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-guide-toggle {
+    background: #4a5568;
+    color: #fff;
+    border: none;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.btn-json-export {
+    background: #2b6cb0;
+    color: #fff;
+    border: none;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.btn-json-import {
+    background: #805ad5;
+    color: #fff;
+    border: none;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.btn-modal-open {
+    background: #3182ce;
+    color: #fff;
+    border: none;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.btn-print {
+    background: #e53e3e;
+    color: #fff;
+    border: none;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+/* A4コンテナプレビュー ＆ 拡大ズーム制御 */
+.seko-pages-container {
+    padding-top: 74px;
+    padding-bottom: 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    transform-origin: top center;
+    transition: transform 0.2s ease-out;
+}
+
+.a4-page {
+    width: 210mm;
+    height: 297mm;
+    position: relative;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-color: #fff;
+    box-shadow: 0 0 12px rgba(0,0,0,0.4);
+    overflow: hidden;
+}
+
+/* 背景画像 */
+#page1 { background-image: url('../seko-assets/bg_page1.png'); }
+#page2 { background-image: url('../seko-assets/bg_page2.png'); }
+#page3 { background-image: url('../seko-assets/bg_page3.png'); }
+#page4 { background-image: url('../seko-assets/bg_page4.png'); }
+#page5 { background-image: url('../seko-assets/bg_page5.png'); }
+#page6 { background-image: url('../seko-assets/bg_page6.png'); }
+#page7 { background-image: url('../seko-assets/bg_page7.png'); }
+#page8 { background-image: url('../seko-assets/bg_page8.png'); }
+
+/* Absolute配置テキスト要素 */
+.L {
+    position: absolute;
+    font-weight: bold;
+    color: #000;
+    white-space: nowrap;
+    font-size: 8.5pt;
+    line-height: 1.2;
+    user-select: none;
+}
+
+/* ドラッグ移動モード時のスタイル */
+#modePaneSeko.drag-mode-active .L {
+    cursor: move !important;
+    outline: 1.5px dashed #3182ce !important;
+    background-color: rgba(49, 130, 206, 0.15) !important;
+}
+
+#modePaneSeko.drag-mode-active .L:hover {
+    outline: 2px solid #e53e3e !important;
+    background-color: rgba(229, 62, 62, 0.25) !important;
+}
+
+/* ガイド赤表示時のスタイル */
+#modePaneSeko.show-guides .L {
+    background-color: rgba(255, 0, 0, 0.15);
+    outline: 1px solid rgba(255, 0, 0, 0.8);
+}
+
+/* 水平中央揃え用スタイル */
+.L.align-center {
+    transform: translateX(-50%);
+    text-align: center;
+}
+
+
+/* 文字無しの円枠のみ（標準） */
+.circle-box-only {
+    display: inline-block;
+    border: 1.8px solid #000;
+    border-radius: 50%;
+    width: 14.5mm;
+    height: 5.5mm;
+    background-color: transparent;
+}
+
+/* 表題 中間・完了用 丸囲み楕円 */
+.circle-box-title {
+    display: inline-block;
+    border: 1.8px solid #000;
+    border-radius: 50%;
+    width: 10.5mm;
+    height: 5.0mm;
+    background-color: transparent;
+}
+
+/* 1文字用 小さな綺麗な楕円丸囲み (3枚目「無/有」「適/否」専用) */
+.circle-ellipse-small {
+    display: inline-block;
+    border: 1.5px solid #000;
+    border-radius: 50%;
+    width: 7.5mm;
+    height: 5.0mm;
+    background-color: transparent;
+}
+
+/* 事務所級・資格用の小さな丸囲み */
+.circle-box-small {
+    display: inline-block;
+    border: 1.5px solid #000;
+    border-radius: 50%;
+    width: 11.0mm;
+    height: 5.0mm;
+    background-color: transparent;
+}
+
+/* ================= 1ページ目 (表紙・概要) 基本座標 ================= */
+.p1-report-type-box { top: 15.5mm; left: 141.0mm; } 
+
+.p1-date-era     { top: 34.2mm; left: 154.0mm; font-size: 9.0pt; width: 14mm; text-align: right; }
+.p1-date-month   { top: 34.2mm; left: 171.0mm; font-size: 9.0pt; width: 5mm; text-align: right; }
+.p1-date-day     { top: 34.2mm; left: 181.0mm; font-size: 9.0pt; width: 5mm; text-align: right; }
+
+.p1-client-line1 { top: 38.0mm; left: 32.0mm; font-size: 9.0pt; } 
+.p1-client-line2 { top: 42.5mm; left: 32.0mm; font-size: 9.0pt; } 
+
+/* 代表となる工事監理者 */
+.p1-kanri-addr        { top: 46.5mm; left: 56.0mm; font-size: 8.0pt; }
+.p1-kanri-tel1        { top: 46.5mm; left: 164.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-kanri-tel2        { top: 46.5mm; left: 174.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-kanri-tel3        { top: 46.5mm; left: 184.0mm; font-size: 8.0pt; width: 10mm; text-align: center; }
+
+.p1-kanri-company     { top: 52.0mm; left: 56.0mm; font-size: 8.5pt; }
+.p1-kanri-office-type { top: 52.0mm; left: 110.0mm; font-size: 8.0pt; } 
+.p1-kanri-office-pref { top: 52.0mm; left: 135.0mm; font-size: 8.0pt; }
+.p1-kanri-office-num  { top: 52.0mm; left: 165.0mm; font-size: 8.0pt; }
+
+.p1-kanri-name        { top: 57.5mm; left: 56.0mm; font-size: 8.5pt; }
+.p1-kanri-person-type { top: 57.5mm; left: 110.0mm; font-size: 8.0pt; } 
+.p1-kanri-person-pref { top: 57.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p1-kanri-person-num  { top: 57.5mm; left: 165.0mm; font-size: 8.0pt; }
+
+/* 工事施工者 */
+.p1-seiko-addr        { top: 67.5mm; left: 56.0mm; font-size: 8.0pt; }
+.p1-seiko-tel1        { top: 67.5mm; left: 164.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-seiko-tel2        { top: 67.5mm; left: 174.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-seiko-tel3        { top: 67.5mm; left: 184.0mm; font-size: 8.0pt; width: 10mm; text-align: center; }
+
+.p1-seiko-company     { top: 73.0mm; left: 56.0mm; font-size: 8.5pt; }
+.p1-seiko-perm-box    { top: 72.5mm; left: 130.0mm; } 
+.p1-seiko-perm-pref   { top: 73.0mm; left: 145.0mm; font-size: 8.0pt; }
+.p1-seiko-perm-num    { top: 73.0mm; left: 168.0mm; font-size: 8.0pt; }
+
+.p1-seiko-name        { top: 78.5mm; left: 56.0mm; font-size: 8.5pt; }
+
+/* 品質窓口責任者 */
+.p1-hinshitsu-name    { top: 96.0mm; left: 56.0mm; font-size: 8.5pt; }
+.p1-hinshitsu-tel1    { top: 96.0mm; left: 164.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-hinshitsu-tel2    { top: 96.0mm; left: 174.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-hinshitsu-tel3    { top: 96.0mm; left: 184.0mm; font-size: 8.0pt; width: 10mm; text-align: center; }
+
+/* 建築主 */
+.p1-owner-addr        { top: 114.5mm; left: 56.0mm; font-size: 8.0pt; }
+.p1-owner-tel1        { top: 114.5mm; left: 164.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-owner-tel2        { top: 114.5mm; left: 174.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-owner-tel3        { top: 114.5mm; left: 184.0mm; font-size: 8.0pt; width: 10mm; text-align: center; }
+
+.p1-owner-company     { top: 120.0mm; left: 56.0mm; font-size: 8.5pt; }
+.p1-owner-name        { top: 125.5mm; left: 56.0mm; font-size: 8.5pt; }
+
+/* (1) 建築工事施工計画報告書 受付年月日及び番号 */
+.p1-uketsuke-era      { top: 147.0mm; left: 114.0mm; font-size: 8.0pt; width: 12mm; text-align: right; }
+.p1-uketsuke-month    { top: 147.0mm; left: 129.5mm; font-size: 8.0pt; width: 4mm; text-align: right; }
+.p1-uketsuke-day      { top: 147.0mm; left: 137.0mm; font-size: 8.0pt; width: 4mm; text-align: right; }
+.p1-uketsuke-no-code  { top: 147.0mm; left: 147.0mm; font-size: 8.0pt; } 
+.p1-uketsuke-no-num   { top: 147.0mm; left: 172.0mm; font-size: 8.0pt; } 
+
+/* (2) 工事現場 */
+.p1-site-name     { top: 157.0mm; left: 66.0mm; font-size: 8.5pt; }
+.p1-site-loc      { top: 167.0mm; left: 66.0mm; font-size: 8.5pt; }
+.p1-work-type-box { top: 157.0mm; left: 172.5mm; } 
+
+/* (3) 構造設計者 */
+.p1-struc-des-name { top: 177.0mm; left: 66.0mm; font-size: 8.0pt; }
+.p1-struc-des-comp { top: 177.0mm; left: 110.0mm; font-size: 8.0pt; }
+.p1-struc-des-tel1 { top: 177.0mm; left: 164.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-struc-des-tel2 { top: 177.0mm; left: 174.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-struc-des-tel3 { top: 177.0mm; left: 184.0mm; font-size: 8.0pt; width: 10mm; text-align: center; }
+
+/* (4) 現場代理人 (所長) */
+.p1-agent-name   { top: 185.0mm; left: 66.0mm; font-size: 8.0pt; }
+.p1-agent-office { top: 185.0mm; left: 110.0mm; font-size: 8.0pt; }
+.p1-agent-tel1   { top: 185.0mm; left: 164.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-agent-tel2   { top: 185.0mm; left: 174.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p1-agent-tel3   { top: 185.0mm; left: 184.0mm; font-size: 8.0pt; width: 10mm; text-align: center; }
+
+.p1-floors-3     { top: 192.5mm; left: 80.0mm; } 
+.p1-floors-0     { top: 192.5mm; left: 102.0mm; } 
+.p1-area-build   { top: 192.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p1-area-total   { top: 192.5mm; left: 175.0mm; font-size: 8.0pt; }
+
+.p1-structure-box { top: 198.5mm; left: 47.0mm; } 
+
+.p1-height-noki  { top: 209.5mm; left: 45.0mm; font-size: 8.0pt; } 
+.p1-height-max   { top: 209.5mm; left: 78.0mm; font-size: 8.0pt; } 
+
+.p1-kakunin-kikan { top: 213.0mm; left: 98.0mm; font-size: 8.0pt; }
+
+.p1-kakunin-era      { top: 220.0mm; left: 114.0mm; font-size: 8.0pt; width: 12mm; text-align: right; }
+.p1-kakunin-month    { top: 220.0mm; left: 129.5mm; font-size: 8.0pt; width: 4mm; text-align: right; }
+.p1-kakunin-day      { top: 220.0mm; left: 137.0mm; font-size: 8.0pt; width: 4mm; text-align: right; }
+.p1-kakunin-no-code  { top: 220.0mm; left: 147.0mm; font-size: 8.0pt; } 
+.p1-kakunin-no-num   { top: 220.0mm; left: 172.0mm; font-size: 8.0pt; } 
+
+.p1-change-era      { top: 228.0mm; left: 114.0mm; font-size: 8.0pt; width: 12mm; text-align: right; }
+.p1-change-month    { top: 228.0mm; left: 129.5mm; font-size: 8.0pt; width: 4mm; text-align: right; }
+.p1-change-day      { top: 228.0mm; left: 137.0mm; font-size: 8.0pt; width: 4mm; text-align: right; }
+.p1-change-no-code  { top: 228.0mm; left: 147.0mm; font-size: 8.0pt; } 
+.p1-change-no-num   { top: 228.0mm; left: 172.0mm; font-size: 8.0pt; } 
+
+.p1-route-x      { top: 268.0mm; left: 88.0mm; font-size: 8.0pt; } 
+.p1-route-y      { top: 268.0mm; left: 116.0mm; font-size: 8.0pt; } 
+
+.p1-biko         { top: 275.0mm; left: 25.0mm; font-size: 8.0pt; }
+
+/* ================= 2ページ目 (監理状況) 都道府県不要・数字のみ ================= */
+.p2-cls          { top: 23.5mm; left: 130.0mm; font-size: 8.0pt; } 
+.p2-num          { top: 23.5mm; left: 168.0mm; font-size: 8.0pt; } 
+.p2-name         { top: 23.5mm; left: 185.0mm; font-size: 8.5pt; } 
+.p2-org          { top: 43.0mm; left:  25.0mm; font-size: 8.5pt; max-width: 160mm; white-space: normal; }
+.p2-focus        { top: 82.0mm; left:  25.0mm; font-size: 8.5pt; max-width: 160mm; white-space: normal; }
+.p2-instruct     { top: 151.0mm; left:  25.0mm; font-size: 8.5pt; max-width: 160mm; white-space: normal; }
+.p2-opinion      { top: 221.0mm; left:  25.0mm; font-size: 8.5pt; max-width: 160mm; white-space: normal; }
+
+/* ================= 3ページ目 (木材料) 所見追加＋単一丸囲み楕円 ================= */
+.p3-dodai1-tree  { top: 43.5mm; left: 60.0mm; }
+.p3-dodai1-spec  { top: 43.5mm; left: 138.0mm; font-size: 7.5pt; }
+.p3-dodai1-chg-box { top: 43.0mm; left: 174.5mm; }
+.p3-dodai1-fit-box { top: 43.0mm; left: 188.5mm; }
+
+.p3-dodai2-tree  { top: 47.5mm; left: 60.0mm; }
+.p3-dodai2-spec  { top: 47.5mm; left: 138.0mm; font-size: 7.5pt; }
+.p3-dodai2-chg-box { top: 47.0mm; left: 174.5mm; }
+.p3-dodai2-fit-box { top: 47.0mm; left: 188.5mm; }
+
+.p3-hashira1-tree { top: 56.5mm; left: 60.0mm; }
+.p3-hashira1-spec { top: 56.5mm; left: 138.0mm; font-size: 7.5pt; }
+.p3-hashira1-chg-box { top: 56.0mm; left: 174.5mm; }
+.p3-hashira1-fit-box { top: 56.0mm; left: 188.5mm; }
+
+.p3-hashira2-tree { top: 65.5mm; left: 60.0mm; }
+.p3-hashira2-spec { top: 65.5mm; left: 138.0mm; font-size: 7.5pt; }
+.p3-hashira2-chg-box { top: 65.0mm; left: 174.5mm; }
+.p3-hashira2-fit-box { top: 65.0mm; left: 188.5mm; }
+
+.p3-hashira3-tree { top: 74.5mm; left: 60.0mm; }
+.p3-hashira3-spec { top: 74.5mm; left: 138.0mm; font-size: 7.5pt; }
+.p3-hashira3-chg-box { top: 74.0mm; left: 174.5mm; }
+.p3-hashira3-fit-box { top: 74.0mm; left: 188.5mm; }
+
+.p3-beam1-tree   { top: 83.5mm; left: 60.0mm; }
+.p3-beam1-spec   { top: 83.5mm; left: 138.0mm; font-size: 7.5pt; }
+.p3-beam1-chg-box { top: 83.0mm; left: 174.5mm; }
+.p3-beam1-fit-box { top: 83.0mm; left: 188.5mm; }
+
+.p3-beam2-tree   { top: 92.5mm; left: 60.0mm; }
+.p3-beam2-spec   { top: 92.5mm; left: 138.0mm; font-size: 7.5pt; }
+.p3-beam2-chg-box { top: 92.0mm; left: 174.5mm; }
+.p3-beam2-fit-box { top: 92.0mm; left: 188.5mm; }
+
+.p3-beam3-tree   { top: 101.5mm; left: 60.0mm; }
+.p3-beam3-spec   { top: 101.5mm; left: 138.0mm; font-size: 7.5pt; }
+.p3-beam3-chg-box { top: 101.0mm; left: 174.5mm; }
+.p3-beam3-fit-box { top: 101.0mm; left: 188.5mm; }
+
+.p3-other1-tree  { top: 110.5mm; left: 60.0mm; }
+.p3-other1-spec  { top: 110.5mm; left: 138.0mm; font-size: 7.5pt; }
+.p3-other1-chg-box { top: 110.0mm; left: 174.5mm; }
+.p3-other1-fit-box { top: 110.0mm; left: 188.5mm; }
+
+.p3-other2-tree  { top: 119.5mm; left: 60.0mm; }
+.p3-other2-spec  { top: 119.5mm; left: 138.0mm; font-size: 7.5pt; }
+.p3-other2-chg-box { top: 119.0mm; left: 174.5mm; }
+.p3-other2-fit-box { top: 119.0mm; left: 188.5mm; }
+
+.p3-board1-name  { top: 136.5mm; left: 60.0mm; }
+.p3-board1-spec  { top: 136.5mm; left: 125.0mm; font-size: 7.5pt; }
+.p3-board1-chg-box { top: 136.0mm; left: 174.5mm; }
+.p3-board1-fit-box { top: 136.0mm; left: 188.5mm; }
+
+.p3-board2-name  { top: 145.5mm; left: 60.0mm; }
+.p3-board2-spec  { top: 145.5mm; left: 125.0mm; font-size: 7.5pt; }
+.p3-board2-chg-box { top: 145.0mm; left: 174.5mm; }
+.p3-board2-fit-box { top: 145.0mm; left: 188.5mm; }
+
+.p3-board3-name  { top: 154.5mm; left: 60.0mm; }
+.p3-board3-spec  { top: 154.5mm; left: 125.0mm; font-size: 7.5pt; }
+.p3-board3-chg-box { top: 154.0mm; left: 174.5mm; }
+.p3-board3-fit-box { top: 154.0mm; left: 188.5mm; }
+
+/* 所見エリア */
+.p3-opinion      { top: 172.0mm; left: 60.0mm; font-size: 8.5pt; max-width: 130mm; white-space: normal; }
+
+/* ================= 4ページ目 (接合金物13行＋木造確認項目) ================= */
+.p4-hd-no        { top: 23.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-hd-spec      { top: 23.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-hd-chg       { top: 23.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-hd2-no       { top: 28.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-hd2-spec     { top: 28.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-hd2-chg      { top: 28.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-ab-no        { top: 33.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-ab-spec      { top: 33.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-ab-chg       { top: 33.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-kasugai-no   { top: 38.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-kasugai-spec { top: 38.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-kasugai-chg  { top: 38.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-techigai-no  { top: 43.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-techigai-spec{ top: 43.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-techigai-chg { top: 43.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-suijaku-no  { top: 48.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-suijaku-spec{ top: 48.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-suijaku-chg { top: 48.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-fix7-no      { top: 53.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-fix7-spec    { top: 53.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-fix7-chg     { top: 53.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+/* 空欄6スロット */
+.p4-blank1-no    { top: 58.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-blank1-spec  { top: 58.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-blank1-chg   { top: 58.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-blank2-no    { top: 63.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-blank2-spec  { top: 63.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-blank2-chg   { top: 63.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-blank3-no    { top: 68.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-blank3-spec  { top: 68.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-blank3-chg   { top: 68.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-blank4-no    { top: 73.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-blank4-spec  { top: 73.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-blank4-chg   { top: 73.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-blank5-no    { top: 78.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-blank5-spec  { top: 78.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-blank5-chg   { top: 78.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+.p4-blank6-no    { top: 83.5mm; left: 45.0mm; font-size: 8.0pt; }
+.p4-blank6-spec  { top: 83.5mm; left: 135.0mm; font-size: 8.0pt; }
+.p4-blank6-chg   { top: 83.5mm; left: 178.0mm; font-size: 8.0pt; }
+
+/* 縦ライン完全統一整列 */
+.chk-seiko { left: 165.0mm; width: 13mm; text-align: center; font-size: 8.0pt; }
+.chk-kanri { left: 181.0mm; width: 13mm; text-align: center; font-size: 8.0pt; }
+
+/* 1. 全体・共通事項 (7段) */
+.r1-a { top: 106.5mm; } .r1-b { top: 111.8mm; } .r1-c { top: 120.8mm; } .r1-d { top: 126.1mm; } .r1-e { top: 131.4mm; } .r1-f { top: 136.7mm; } .r1-g { top: 142.0mm; }
+
+
+/* 2. 在来軸組工法 (14段) */
+.r2-a { top: 147.3mm; } .r2-b { top: 152.6mm; } .r2-c { top: 161.4mm; } .r2-d { top: 166.7mm; } .r2-e { top: 172.0mm; } .r2-f { top: 177.3mm; } .r2-g { top: 182.6mm; }
+.r2-h { top: 187.9mm; } .r2-i { top: 193.2mm; } .r2-j { top: 198.5mm; } .r2-k { top: 203.8mm; } .r2-l { top: 212.6mm; } .r2-m { top: 217.9mm; } .r2-n { top: 223.2mm; }
+
+/* 3. 枠組壁工法 (7段) */
+.r3-a { top: 228.5mm; } .r3-b { top: 233.8mm; } .r3-c { top: 239.1mm; } .r3-d { top: 244.4mm; } .r3-e { top: 249.7mm; } .r3-f { top: 255.0mm; } .r3-g { top: 260.3mm; }
+
+/* 4. 丸太組構法等その他 (1段) */
+.r4-a { top: 265.6mm; }
+
+/* ================= 5ページ目 (様式4 その1 鉄筋・コンクリート) 基本座標 ================= */
+
+/* 丸囲み用スタイル */
+.circle-bui-taiatu {
+    display: inline-block;
+    border: 1.5px solid #000;
+    border-radius: 50%;
+    width: 11.5mm;
+    height: 5.0mm;
+    background-color: transparent;
+}
+.circle-bui-tachi {
+    display: inline-block;
+    border: 1.5px solid #000;
+    border-radius: 50%;
+    width: 14.5mm;
+    height: 5.0mm;
+    background-color: transparent;
+}
+
+/* 鉄筋 NO.1～NO.6 */
+.p5-r1-bui { top: 38.0mm; left: 24.0mm; font-size: 8.0pt; }
+.p5-r2-bui { top: 46.5mm; left: 24.0mm; font-size: 8.0pt; }
+.p5-r3-bui { top: 55.0mm; left: 24.0mm; font-size: 8.0pt; }
+.p5-r4-bui { top: 63.5mm; left: 24.0mm; font-size: 8.0pt; }
+.p5-r5-bui { top: 72.0mm; left: 24.0mm; font-size: 8.0pt; }
+.p5-r6-bui { top: 80.5mm; left: 24.0mm; font-size: 8.0pt; }
+
+/* コンクリート NO.1～NO.6 (下段表) */
+.p5-c1-bui-box { top: 181.5mm; left: 19.0mm; }
+.p5-c1-period-start { top: 182.0mm; left: 45.0mm; font-size: 8.0pt; }
+.p5-c1-period-end   { top: 182.0mm; left: 63.0mm; font-size: 8.0pt; }
+.p5-c1-fc           { top: 182.0mm; left: 74.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p5-c1-fq           { top: 182.0mm; left: 86.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p5-c1-yousei       { top: 182.0mm; left: 98.0mm; font-size: 8.0pt; width: 10mm; text-align: center; }
+.p5-c1-hantei74     { top: 182.0mm; left: 110.0mm; font-size: 8.0pt; width: 12mm; text-align: center; }
+.p5-c1-hantei76     { top: 182.0mm; left: 124.0mm; font-size: 8.0pt; width: 12mm; text-align: center; }
+.p5-c1-kikan        { top: 181.0mm; left: 138.0mm; font-size: 6.5pt; line-height: 1.05; width: 22.0mm; white-space: pre-wrap; word-break: break-all; }
+.p5-c1-kikan-period-start { top: 182.0mm; left: 161.0mm; font-size: 8.0pt; }
+.p5-c1-kikan-period-end   { top: 182.0mm; left: 173.0mm; font-size: 8.0pt; }
+.p5-c1-futekikaku-box     { top: 181.5mm; left: 188.5mm; }
+.p5-c1-gohi-box           { top: 181.5mm; left: 198.5mm; }
+
+.p5-c2-bui-box { top: 190.5mm; left: 17.0mm; }
+.p5-c2-period-start { top: 191.0mm; left: 45.0mm; font-size: 8.0pt; }
+.p5-c2-period-end   { top: 191.0mm; left: 63.0mm; font-size: 8.0pt; }
+.p5-c2-fc           { top: 191.0mm; left: 74.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p5-c2-fq           { top: 191.0mm; left: 86.0mm; font-size: 8.0pt; width: 8mm; text-align: center; }
+.p5-c2-yousei       { top: 191.0mm; left: 98.0mm; font-size: 8.0pt; width: 10mm; text-align: center; }
+.p5-c2-hantei74     { top: 191.0mm; left: 110.0mm; font-size: 8.0pt; width: 12mm; text-align: center; }
+.p5-c2-hantei76     { top: 191.0mm; left: 124.0mm; font-size: 8.0pt; width: 12mm; text-align: center; }
+.p5-c2-kikan        { top: 190.0mm; left: 138.0mm; font-size: 6.5pt; line-height: 1.05; width: 22.0mm; white-space: pre-wrap; word-break: break-all; }
+.p5-c2-kikan-period-start { top: 191.0mm; left: 161.0mm; font-size: 8.0pt; }
+.p5-c2-kikan-period-end   { top: 191.0mm; left: 173.0mm; font-size: 8.0pt; }
+.p5-c2-futekikaku-box     { top: 190.5mm; left: 188.5mm; }
+.p5-c2-gohi-box           { top: 190.5mm; left: 198.5mm; }
+
+/* コンクリート 試験確認欄（合計） */
+.p5-c-vol-plan   { top: 244.0mm; left: 60.0mm; font-size: 8.0pt; }
+.p5-c-vol-act    { top: 244.0mm; left: 80.0mm; font-size: 8.0pt; }
+.p5-c-count-plan { top: 244.0mm; left: 114.0mm; font-size: 8.0pt; }
+.p5-c-count-act  { top: 244.0mm; left: 135.0mm; font-size: 8.0pt; }
+.p5-c-tokyo-plan { top: 244.0mm; left: 162.0mm; font-size: 8.0pt; }
+.p5-c-tokyo-act  { top: 244.0mm; left: 182.0mm; font-size: 8.0pt; }
+
+
+/* ================= モーダルUI スタイル ================= */
+#sekoInputModal.modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(4px);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.modal-content {
+    background: #fff;
+    width: 100%;
+    max-width: 1040px;
+    height: 94vh;
+    max-height: 96vh;
+    border-radius: 8px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: modalFadeIn 0.25s ease-out;
+}
+
+@keyframes modalFadeIn {
+    from { opacity: 0; transform: translateY(-12px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.modal-header {
+    background: #1a365d;
+    color: #fff;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.modal-header h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.modal-close-btn {
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 24px;
+    cursor: pointer;
+    padding: 0 8px;
+    line-height: 1;
+}
+
+.modal-tabs {
+    display: flex;
+    background: #edf2f7;
+    border-bottom: 1px solid #cbd5e0;
+    overflow-x: auto;
+}
+
+#sekoInputModal .tab-btn {
+    flex: 1;
+    padding: 14px 16px;
+    border: none;
+    background: transparent;
+    font-size: 14px;
+    font-weight: bold;
+    color: #4a5568;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+#sekoInputModal .tab-btn.active {
+    color: #2b6cb0;
+    background: #fff;
+    border-bottom-color: #3182ce;
+}
+
+.modal-body {
+    padding: 20px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+#sekoInputModal .tab-content {
+    display: none;
+}
+
+#sekoInputModal .tab-content.active {
+    display: block;
+}
+
+#sekoInputModal .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+}
+
+/* 1列縦スクロール表レイアウト */
+#sekoInputModal .table-form-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+
+#sekoInputModal .table-form-header {
+    display: flex;
+    background: #1a365d;
+    color: #fff;
+    font-weight: bold;
+    font-size: 13px;
+    padding: 10px 12px;
+    border-radius: 6px 6px 0 0;
+    gap: 10px;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+#sekoInputModal .table-form-row {
+    display: flex;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 8px 12px;
+    gap: 10px;
+    align-items: center;
+    transition: background 0.15s;
+}
+
+#sekoInputModal .table-form-row:hover {
+    background: #edf2f7;
+}
+
+#sekoInputModal .table-col {
+    display: flex;
+    flex-direction: column;
+}
+
+#sekoInputModal .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#sekoInputModal .form-group.full-width {
+    grid-column: span 2;
+}
+
+#sekoInputModal .form-group label {
+    font-size: 13px;
+    font-weight: bold;
+    color: #2d3748;
+}
+
+#sekoInputModal .form-group input,
+#sekoInputModal .form-group select,
+#sekoInputModal .form-group textarea,
+#sekoInputModal .table-col input,
+#sekoInputModal .table-col select {
+    padding: 8px 10px;
+    border: 1px solid #cbd5e0;
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: inherit;
+    min-height: 38px;
+    line-height: 1.4;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    background-color: #fff;
+    color: #1e293b;
+    width: 100%;
+}
+
+#sekoInputModal .form-group input:focus,
+#sekoInputModal .form-group select:focus,
+#sekoInputModal .form-group textarea:focus,
+#sekoInputModal .table-col input:focus,
+#sekoInputModal .table-col select:focus {
+    outline: none;
+    border-color: #3182ce;
+    box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.2);
+}
+
+.modal-footer {
+    padding: 14px 24px;
+    background: #f7fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.modal-footer-right {
+    display: flex;
+    gap: 10px;
+}
+
+.btn-cancel {
+    background: #e2e8f0;
+    color: #4a5568;
+    border: none;
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: bold;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.btn-apply {
+    background: #38A169;
+    color: #fff;
+    border: none;
+    padding: 9px 22px;
+    font-size: 14px;
+    font-weight: bold;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+@media print {
+    @page { size: A4 portrait; margin: 0; }
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+    }
+    body.printing-seko > *:not(#modePaneSeko),
+    body.printing-seko #modePaneSeko .no-print,
+    body.printing-seko #sekoInputModal {
+        display: none !important;
+    }
+    body.printing-seko {
+        background: #fff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    body.printing-seko #modePaneSeko {
+        display: block !important;
+        background: #fff !important;
+    }
+    body.printing-seko .seko-pages-container {
+        padding: 0 !important;
+        gap: 0 !important;
+        transform: none !important;
+        background: #fff !important;
+    }
+    body.printing-seko .a4-page {
+        box-shadow: none !important;
+        page-break-after: always;
+        margin: 0 !important;
+    }
+    body.printing-seko #page1 { background-image: url('../seko-assets/bg_page1.png') !important; }
+    body.printing-seko #page2 { background-image: url('../seko-assets/bg_page2.png') !important; }
+    body.printing-seko #page3 { background-image: url('../seko-assets/bg_page3.png') !important; }
+    body.printing-seko #page4 { background-image: url('../seko-assets/bg_page4.png') !important; }
+    body.printing-seko #page5 { background-image: url('../seko-assets/bg_page5.png') !important; }
+    body.printing-seko #page6 { background-image: url('../seko-assets/bg_page6.png') !important; }
+    body.printing-seko #page7 { background-image: url('../seko-assets/bg_page7.png') !important; }
+    body.printing-seko #page8 { background-image: url('../seko-assets/bg_page8.png') !important; }
+}

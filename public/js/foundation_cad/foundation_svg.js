@@ -26,6 +26,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const ns = "http://www.w3.org/2000/svg";
 
   const isFG1 = (beam.baseSpec === 'FG1');
+  const isFG1Both = (beam.baseSpec === 'FG1_BOTH');
+  const isFG1Family = isFG1 || isFG1Both;
   const isDoubleStem = (beam.stemArrangement === 'double');
   const isDoubleSlab = (beam.slabArrangement === 'double');
 
@@ -51,8 +53,21 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const xStemCenter = (xOutFace + xInFace) / 2;
 
   const isMatchStem = (beam.baseToeWidthType === 'matchStem');
-  const totalBaseW = isFG1 ? (isMatchStem ? stemW : 250) : stemW;
+  const fixedBaseW = (beam.baseToeWidthType === 'fixed300') ? 300 : 250;
+  const totalBaseW = isFG1Family ? (isMatchStem ? stemW : fixedBaseW) : stemW;
   const toeW = Math.max(totalBaseW - stemW, 0);
+  const xBaseStart = isFG1Both ? (xOutFace - toeW / 2) : xOutFace;
+  const xBaseEnd = isFG1Both ? (xInFace + toeW / 2) : (xOutFace + totalBaseW);
+
+  // 通り芯位置
+  let xAxis = xStemCenter;
+  if (beam.centerLinePos === 'baseCenter') {
+    xAxis = (xBaseStart + xBaseEnd) / 2;
+  } else if (beam.centerLinePos === 'outFace') {
+    xAxis = xOutFace;
+  } else if (beam.centerLinePos === 'custom') {
+    xAxis = xOutFace + (typeof beam.centerLineOffset === 'number' ? beam.centerLineOffset : stemW / 2);
+  }
 
   // 基本描画ヘルパー
   const line = (x1, y1, x2, y2, stroke, sw=1.5, dash="") => {
@@ -124,8 +139,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   };
 
   // 1. タイトル
-  const toeStr = isMatchStem ? `底盤同寸${stemW}mm` : `底盤250mm`;
-  const typeLabel = isFG1 ? `FG1仕様 (外周/ポーチ・${toeStr})` : 'FG2仕様 (内部T型梁)';
+  const toeStr = isMatchStem ? `底盤同寸${stemW}mm` : `底盤${fixedBaseW}mm`;
+  const typeLabel = isFG1Both ? `FG1両側ハンチ仕様 (${toeStr})` : (isFG1 ? `FG1仕様 (外周/ポーチ・${toeStr})` : 'FG2仕様 (内部T型梁)');
   const stemTypeDesc = isDoubleStem ? '立上りW' : '立上りS';
   const slabTypeDesc = isDoubleSlab ? 'スラブW' : 'スラブS';
 
@@ -133,18 +148,18 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   text(`仕様: ${stemTypeDesc}・${slabTypeDesc} | 幅${stemW}×梁成D${concD}mm (全高${totalH}mm)`, xStemCenter, originY - 38, "#94a3b8", 11, "middle");
 
   // 通り芯
-  line(xStemCenter, originY - 20, xStemCenter, yBaseBot + 90, "#4ade80", 1, "6,4,2,4");
-  text(`通り芯`, xStemCenter, yBaseBot + 105, "#4ade80", 10, "middle");
+  line(xAxis, originY - 20, xAxis, yBaseBot + 90, "#4ade80", 1, "6,4,2,4");
+  text(`通り芯`, xAxis, yBaseBot + 105, "#4ade80", 10, "middle");
 
   // 2. 躯体コンクリート幾何
   const xBreak = originX + 700;
-  const xBreakL = xOutFace - 300;
-  const xBreakR = xInFace + 300;
+  const xBreakL = xOutFace - 350;
+  const xBreakR = xInFace + 350;
 
-  const xBaseEnd = xOutFace + totalBaseW;
   const deltaH = Math.max(yBaseBot - ySlabBot, 0);
   const dxHaunch = Math.min(deltaH, 100);
   const xSlopeEnd = xBaseEnd + dxHaunch;
+  const xSlopeStartL = xBaseStart - dxHaunch;
 
   // 天端がスラブと揃うかどうか
   const isSlabFlush = (aboveGl <= (beam.glToSlab || 50));
@@ -178,6 +193,41 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     ];
     poly(gravelPts, "#64748b", "rgba(100,116,139,0.15)", 1);
     drawBreak(xBreak, ySlabTop - 25, ySlabBot + subThick + 25);
+
+  } else if (isFG1Both) {
+    const topY = isSlabFlush ? ySlabTop : yConcTop;
+    const concPts = [
+      [xBreakL, ySlabTop],
+      [xBreakL, ySlabBot],
+      [xSlopeStartL, ySlabBot],
+      [xBaseStart, yBaseBot],
+      [xBaseEnd, yBaseBot],
+      [xSlopeEnd, ySlabBot],
+      [xBreakR, ySlabBot],
+      [xBreakR, ySlabTop]
+    ];
+    if (!isSlabFlush) {
+      concPts.push([xInFace, ySlabTop], [xInFace, topY], [xOutFace, topY], [xOutFace, ySlabTop]);
+    }
+    poly(concPts, "#ffffff", "none", 3.5);
+
+    const gravelPts = [
+      [xBreakL, ySlabBot],
+      [xSlopeStartL, ySlabBot],
+      [xBaseStart, yBaseBot],
+      [xBaseEnd, yBaseBot],
+      [xSlopeEnd, ySlabBot],
+      [xBreakR, ySlabBot],
+      [xBreakR, ySlabBot + subThick],
+      [xSlopeEnd + 20, ySlabBot + subThick],
+      [xBaseEnd + 20, yBaseBot + subThick],
+      [xBaseStart - 20, yBaseBot + subThick],
+      [xSlopeStartL - 20, ySlabBot + subThick],
+      [xBreakL, ySlabBot + subThick]
+    ];
+    poly(gravelPts, "#64748b", "rgba(100,116,139,0.15)", 1);
+    drawBreak(xBreakL, ySlabTop - 25, ySlabBot + subThick + 25);
+    drawBreak(xBreakR, ySlabTop - 25, ySlabBot + subThick + 25);
 
   } else {
     let concPts = [];
@@ -245,10 +295,12 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
 
   const shiftX = (sinTheta > 0.02) ? (60 * (1 - cosTheta) / sinTheta) : 0;
   const stSlopeStartX = Math.max(xBaseEnd - shiftX, xStemCenter + 10);
+  const stSlopeStartXL = Math.min(xBaseStart + shiftX, xStemCenter - 10);
 
   const stTargetTopY = yTopLong;
   const dyRebar = stY_bot - stTargetTopY;
   const stSlopeEndX = stSlopeStartX + dyRebar * (dxHaunch / (deltaH || 1));
+  const stSlopeEndXL = stSlopeStartXL - dyRebar * (dxHaunch / (deltaH || 1));
 
   // 縦筋
   if (isDoubleStem) {
@@ -260,11 +312,14 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
       `A 10 10 0 0 1 ${hoopL + 10} ${stY_top} Z`;
     path(hoopPath, "#ef4444", 2.6);
 
-    if (isFG1) {
+    if (isFG1Family) {
       path(`M ${hoopR} ${stY_bot} L ${stSlopeStartX} ${stY_bot} L ${stSlopeEndX} ${stTargetTopY}`, "#ef4444", 2.4);
+      if (isFG1Both) {
+        path(`M ${hoopL} ${stY_bot} L ${stSlopeStartXL} ${stY_bot} L ${stSlopeEndXL} ${stTargetTopY}`, "#ef4444", 2.4);
+      }
     }
   } else {
-    if (isFG1) {
+    if (isFG1Family) {
       const stX_out = xStemCenter - 10;
       const filletDist = Math.min(18, Math.max(5, (stSlopeStartX - (stX_out + bendR)) / 2));
 
@@ -293,6 +348,10 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
         `Q ${cx2} ${cy2} ${p4x} ${p4y} ` +
         `L ${p4x + 120} ${stTargetTopY}`;
       path(stirrupPath, "#ef4444", 2.6);
+
+      if (isFG1Both) {
+        path(`M ${stX_out + bendR} ${stY_bot} L ${stSlopeStartXL} ${stY_bot} L ${stSlopeEndXL} ${stTargetTopY} L ${stSlopeEndXL - 120} ${stTargetTopY}`, "#ef4444", 2.4);
+      }
 
     } else {
       const inStX = xStemCenter - 10;
@@ -328,7 +387,19 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
       circle(hoopR - 12, stY_top + 12 + 38, r2);
     }
   } else {
-    if (beam.topSpec === '1-D13') {
+    if (beam.topSpec && beam.topSpec.includes('並列')) {
+      const rTopBar = beam.topSpec.includes('D16') ? r16 : r13;
+      const pL = xOutFace + 38;
+      const pR = xInFace - 38;
+      if (beam.topSpec.startsWith('3-')) {
+        circle(pL, stY_top + 12, rTopBar);
+        circle(xStemCenter, stY_top + 12, rTopBar);
+        circle(pR, stY_top + 12, rTopBar);
+      } else {
+        circle(xStemCenter - Math.min(26, (pR - pL) / 2), stY_top + 12, rTopBar);
+        circle(xStemCenter + Math.min(26, (pR - pL) / 2), stY_top + 12, rTopBar);
+      }
+    } else if (beam.topSpec === '1-D13') {
       circle(xStemCenter, stY_top + 12, r13);
     } else if (beam.topSpec === '2-D13') {
       circle(xStemCenter, stY_top + 12, r13);
@@ -364,10 +435,10 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     }
     drawCallout(hoopR - 12, botBaseY, xInFace + 60, botBaseY + 30, xInFace + 180, `下主筋: ${botLabel} (W配筋)`, "start");
 
-  } else if (isFG1 && !isMatchStem) {
+  } else if (isFG1Family && !isMatchStem) {
     const rBotBar = getBarRadius(beam.botSpec);
-    const pL = stLeftInnerX + 8;
-    const pR = Math.max(stSlopeStartX - 15, pL + 40);
+    const pL = isFG1Both ? (xBaseStart + 45) : (stLeftInnerX + 8);
+    const pR = isFG1Both ? (xBaseEnd - 45) : Math.max(stSlopeStartX - 15, pL + 40);
     const pM = (pL + pR) / 2;
     if (beam.botSpec && beam.botSpec.startsWith('3-')) {
       circle(pL, botBaseY, rBotBar);
@@ -402,7 +473,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
 
   // 腹筋 (D10@300程度)
   const r10 = getBarRadius('D10');
-  const webTopLimitY = stY_top + 12 + (beam.topSpec && (beam.topSpec.includes('2段') || (!isDoubleStem && beam.topSpec.startsWith('2-'))) ? 40 : 0);
+  const isTop2Row = beam.topSpec && !beam.topSpec.includes('並列') && (beam.topSpec.includes('2段') || (!isDoubleStem && beam.topSpec.startsWith('2-')));
+  const webTopLimitY = stY_top + 12 + (isTop2Row ? 40 : 0);
   const webBotLimitY = botBaseY - (beam.botSpec && (beam.botSpec.includes('2段') || beam.botSpec.includes('+')) ? 38 : 0);
   const webSpanH = Math.max(webBotLimitY - webTopLimitY, 100);
   const webDivs = Math.max(2, Math.ceil(webSpanH / 300));
@@ -519,6 +591,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     } else {
       dimL(xOutFace, yBaseBot + 30, xBaseEnd, yBaseBot + 30, `${totalBaseW}mm`, false, 0, -1);
     }
+  } else if (isFG1Both) {
+    dimL(xBaseStart, yBaseBot + 30, xBaseEnd, yBaseBot + 30, `底盤幅 ${totalBaseW}mm`, false, 0, -1);
   }
 
   // 5. 基準レベル対比表 ＆ 【dt・有効梁成d 計算値表示】
@@ -595,8 +669,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     let botArrangeDesc = '1段配筋';
     if (isDoubleStem) {
       botArrangeDesc = dtBotInfo.is2Row ? 'W縦2段' : 'W配筋(各1本)';
-    } else if (isFG1 && !isMatchStem) {
-      botArrangeDesc = '底盤250並列(1段)';
+    } else if (isFG1Family && !isMatchStem) {
+      botArrangeDesc = `底盤${fixedBaseW}並列(1段)`;
     } else if (dtBotInfo.is2Row) {
       botArrangeDesc = '縦2段(上下各1本)';
     }
