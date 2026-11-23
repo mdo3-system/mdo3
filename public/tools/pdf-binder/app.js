@@ -11,7 +11,18 @@
     currentStep: 1,
     a4File: null,      // { name, bytes, totalPages, pdfJsDoc, chapterMap }
     a3File: null,      // { name, bytes, totalPages, matches }
-    preFiles: [],      // グループA: 構造計算資料
+    evalFiles: [],     // 性能評価書（耐震等級審査時・構造計算資料の前）
+    preFiles: [],      // グループ0: 性能評価書（耐震等級審査時・構造計算資料の前）
+    if (state.evalFiles.length > 0) {
+      entries.push({ level: 0, title: '住宅性能評価書', startPage: curPage });
+      for (const f of state.evalFiles) {
+        const cnt = window.PdfBinderEngine.parsePageRange(f.pageRange, f.totalPages).length;
+        entries.push({ level: 1, title: f.title || f.fileName, startPage: curPage });
+        curPage += cnt;
+      }
+    }
+
+    // グループA: 構造計算資料
     postFiles: [],     // グループC: 別紙計算書
     groundFiles: [],   // グループD: 地盤関係資料（任意・0件時は非出力）
     ngEntries: [],     // STEP 3: NG・エラー追記リスト
@@ -122,6 +133,18 @@
       $('inputFileOthers'),
       (files) => handleOthersUpload(Array.from(files))
     );
+
+    const btnAddEval = $('btnAddEvalFile');
+    const inputEval = $('inputFileEval');
+    if (btnAddEval && inputEval) {
+      btnAddEval.addEventListener('click', () => inputEval.click());
+      inputEval.addEventListener('change', async () => {
+        if (inputEval.files.length > 0) {
+          await handleEvalDirectUpload(Array.from(inputEval.files));
+        }
+        inputEval.value = '';
+      });
+    }
   }
 
   async function handleA4Upload(file) {
@@ -262,6 +285,9 @@
    */
   function classifyAttachment(fileName) {
     const n = fileName;
+    if (/性能評価|住宅性能評価|設計住宅性能評価/.test(n)) {
+      return { group: 'eval', priorityHead: false };
+    }
     const isPriorityHead = /耐風梁|不整形スラブ|基礎隅部/.test(n);
     if (isPriorityHead) return { group: 'post', priorityHead: true };
 
@@ -275,9 +301,30 @@
   }
 
   function getGroupList(groupKey) {
+    if (groupKey === 'eval') return state.evalFiles;
     if (groupKey === 'pre') return state.preFiles;
     if (groupKey === 'ground') return state.groundFiles;
     return state.postFiles;
+  }
+
+  async function handleEvalDirectUpload(files) {
+    for (const file of files) {
+      if (!file.name.toLowerCase().endsWith('.pdf')) continue;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const info = await window.PdfBinderEngine.inspectAttachmentPdf(bytes, file.name);
+      state.evalFiles.push({
+        id: `att_${state.fileSeq++}`,
+        fileName: file.name,
+        title: info.suggestedTitle || file.name.replace(/\.pdf$/i, ''),
+        bytes,
+        totalPages: info.totalPages,
+        pageRange: info.defaultRange,
+        noteHint: info.noteHint,
+        priorityHead: false,
+        hasBesshiCover: false,
+      });
+    }
+    renderStep2Lists();
   }
 
   async function handleOthersUpload(files) {
@@ -304,7 +351,9 @@
         hasBesshiCover: info.hasBesshiCover,
       };
 
-      if (group === 'pre') {
+      if (group === 'eval') {
+        state.evalFiles.push(item);
+      } else if (group === 'pre') {
         state.preFiles.push(item);
       } else if (group === 'ground') {
         // 地盤調査報告書が先頭、地盤改良設計書が後続になるよう配置
@@ -327,8 +376,8 @@
     normalizeDuplicateBesshiCovers();
     syncBesshiDividerState();
 
-    const totalCount = state.preFiles.length + state.postFiles.length + state.groundFiles.length;
-    statusEl.innerHTML = `✅ 合計 <strong>${totalCount} ファイル</strong> 読込済（構造計算資料: ${state.preFiles.length}件 ／ 別紙計算書: ${state.postFiles.length}件 ／ 地盤関係資料: ${state.groundFiles.length}件）`;
+    const totalCount = state.evalFiles.length + state.preFiles.length + state.postFiles.length + state.groundFiles.length;
+    statusEl.innerHTML = `✅ 合計 <strong>${totalCount} ファイル</strong> 読込済（${state.evalFiles.length > 0 ? `性能評価書: ${state.evalFiles.length}件 ／ ` : ''}構造計算資料: ${state.preFiles.length}件 ／ 別紙計算書: ${state.postFiles.length}件 ／ 地盤関係資料: ${state.groundFiles.length}件）`;
   }
 
   function normalizeDuplicateBesshiCovers() {
@@ -397,6 +446,7 @@
   function findAttachmentById(id) {
     if (!id) return null;
     return (
+      state.evalFiles.find((x) => x.id === id) ||
       state.preFiles.find((x) => x.id === id) ||
       state.postFiles.find((x) => x.id === id) ||
       state.groundFiles.find((x) => x.id === id) ||
@@ -465,6 +515,7 @@
           ? '※地盤関係資料が0件の場合、目次にもPDFにも「地盤関係資料」は一切出力されません。'
           : `✔ ${state.groundFiles.length} 件の地盤関係資料が「地盤関係資料」として目次にまとめられます。`;
     }
+    renderGroupList('eval', $('listGroupEval'), state.evalFiles, $('metaGroupEval'));
     renderGroupList('pre', $('listGroupPre'), state.preFiles, $('metaGroupPre'));
     renderGroupList('post', $('listGroupPost'), state.postFiles, $('metaGroupPost'));
     renderGroupList('ground', $('listGroupGround'), state.groundFiles, $('metaGroupGround'));
@@ -991,6 +1042,16 @@
     const entries = [];
     let curPage = 1;
 
+    // グループ0: 性能評価書（耐震等級審査時・構造計算資料の前）
+    if (state.evalFiles.length > 0) {
+      entries.push({ level: 0, title: '住宅性能評価書', startPage: curPage });
+      for (const f of state.evalFiles) {
+        const cnt = window.PdfBinderEngine.parsePageRange(f.pageRange, f.totalPages).length;
+        entries.push({ level: 1, title: f.title || f.fileName, startPage: curPage });
+        curPage += cnt;
+      }
+    }
+
     // グループA: 構造計算資料
     if (state.preFiles.length > 0) {
       entries.push({ level: 0, title: '構造計算資料', startPage: curPage });
@@ -1081,6 +1142,7 @@
     const activeNgCount = state.ngEntries.filter((x) => x.enabled && x.note.trim()).length;
 
     $('buildSummaryBox').innerHTML = `
+      ${state.evalFiles.length > 0 ? `<div>• 住宅性能評価書：<strong>${state.evalFiles.length} ファイル</strong></div>` : ''}
       <div>• 構造計算資料：<strong>${state.preFiles.length} ファイル</strong></div>
       <div>• ARCHITREND ZERO 本体：<strong>${state.a4File ? `${state.a4File.totalPages} 頁` : '未投入'}</strong>${a3Count > 0 ? `（うち A3自動差替 <strong>${a3Count} 枚</strong>）` : ''}</div>
       <div>• 別紙計算書：<strong>${state.postFiles.length} ファイル</strong></div>
@@ -1099,7 +1161,7 @@
     });
 
     $('btnBuildPdf').addEventListener('click', async () => {
-      if (!state.a4File && state.preFiles.length === 0 && state.postFiles.length === 0 && state.groundFiles.length === 0) {
+      if (!state.a4File && state.evalFiles.length === 0 && state.preFiles.length === 0 && state.postFiles.length === 0 && state.groundFiles.length === 0) {
         alert('結合するPDFファイルが1つも投入されていません。STEP 1からファイルを投入してください。');
         return;
       }
@@ -1126,6 +1188,7 @@
             insertGroundDivider: $('chkInsertGroundDivider') ? $('chkInsertGroundDivider').checked : false,
             coverData: getCoverData(),
             tocEntries: entries,
+            evalFiles: state.evalFiles,
             preFiles: state.preFiles,
             postFiles: state.postFiles,
             groundFiles: state.groundFiles,

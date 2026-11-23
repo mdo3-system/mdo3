@@ -717,6 +717,20 @@ window.PdfBinderEngine = (function () {
       });
     };
 
+    // 2.5. 性能評価書（耐震等級審査時・構造計算資料の前）を結合
+    const evalFiles = config.evalFiles || [];
+    for (let i = 0; i < evalFiles.length; i++) {
+      const f = evalFiles[i];
+      progress(18 + Math.round((i / Math.max(evalFiles.length, 1)) * 4), `性能評価書を結合中: ${f.title}`);
+      const srcDoc = await PDFDocument.load(f.bytes, { ignoreEncryption: true });
+      const indices = parsePageRange(f.pageRange, srcDoc.getPageCount()).map((p) => p - 1);
+      const copied = await outDoc.copyPages(srcDoc, indices);
+      for (const cp of copied) {
+        outDoc.addPage(cp);
+        stampPageNumber(cp, logicalPageNo++);
+      }
+    }
+
     // 3. グループA（構造計算資料）を結合
     const preFiles = config.preFiles || [];
     for (let i = 0; i < preFiles.length; i++) {
