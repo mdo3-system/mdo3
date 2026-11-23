@@ -12,17 +12,7 @@
     a4File: null,      // { name, bytes, totalPages, pdfJsDoc, chapterMap }
     a3File: null,      // { name, bytes, totalPages, matches }
     evalFiles: [],     // 性能評価書（耐震等級審査時・構造計算資料の前）
-    preFiles: [],      // グループ0: 性能評価書（耐震等級審査時・構造計算資料の前）
-    if (state.evalFiles.length > 0) {
-      entries.push({ level: 0, title: '住宅性能評価書', startPage: curPage });
-      for (const f of state.evalFiles) {
-        const cnt = window.PdfBinderEngine.parsePageRange(f.pageRange, f.totalPages).length;
-        entries.push({ level: 1, title: f.title || f.fileName, startPage: curPage });
-        curPage += cnt;
-      }
-    }
-
-    // グループA: 構造計算資料
+    preFiles: [],      // グループA: 構造計算資料
     postFiles: [],     // グループC: 別紙計算書
     groundFiles: [],   // グループD: 地盤関係資料（任意・0件時は非出力）
     ngEntries: [],     // STEP 3: NG・エラー追記リスト
