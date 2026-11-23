@@ -363,7 +363,6 @@ window.SafetyCertTool = (function () {
       drawTxt(`（ ${s.archClass} ）建築士　（ ${s.archPref} ）登録第　${s.archNum}　号`, 245, T - 93, 9.0);
       drawTxt(`住所　${s.archAddr}`, 275, T - 109, 8.8);
       drawTxt(`氏名　${s.archName}`, 275, T - 125, 9.2);
-      drawTxt('印', R - 28, T - 125, 9.0);
 
       drawTxt(`（ ${s.officeClass} ）建築士事務所　（ ${s.officePref} ）知事登録第　${s.officeNum}　号`, 218, T - 142, 8.8);
       drawTxt(`所在地　${s.officeAddr}`, 275, T - 157, 8.5);

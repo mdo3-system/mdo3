@@ -874,6 +874,8 @@ window.PdfBinderEngine = (function () {
 
   return {
     openPdfJs,
+    extractPageLines,
+    loadJapaneseFonts,
     inspectAttachmentPdf,
     analyzeArchitrendA4,
     matchA3ToA4,
