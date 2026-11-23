@@ -149,6 +149,7 @@
     $('polUsage').value = '一戸建ての住宅（専用住宅）';
     $('polPlanShape').value = 'regular';
     $('polPlanNote').value = '';
+    if ($('polPlanSkewWall')) $('polPlanSkewWall').checked = false;
     $('polElevShape').value = 'regular';
     $('polElevNote').value = '';
     $('polJointMethod').value = 'conventional';
@@ -220,6 +221,7 @@
       usage: $('polUsage').value.trim(),
       planShape: $('polPlanShape').value,
       planNote: $('polPlanNote').value.trim(),
+      planSkewWall: $('polPlanSkewWall') ? $('polPlanSkewWall').checked : false,
       elevShape: $('polElevShape').value,
       elevNote: $('polElevNote').value.trim(),
       jointMethod: $('polJointMethod').value,
@@ -279,6 +281,7 @@
       setVal('polUsage', s.usage);
       setVal('polPlanShape', s.planShape);
       setVal('polPlanNote', s.planNote);
+      setChk('polPlanSkewWall', s.planSkewWall);
       setVal('polElevShape', s.elevShape);
       setVal('polElevNote', s.elevNote);
       setVal('polJointMethod', s.jointMethod);
@@ -359,6 +362,10 @@
     };
     let planSentence = planTextMap[s.planShape] || planTextMap.regular;
     if (s.planNote) planSentence += `（${s.planNote}）`;
+    if (s.planSkewWall) {
+      planSentence +=
+        '\n　また、平面に斜め壁を有する形状であり、ARCHITREND ZERO 構造計算プログラムの仕様上、斜め壁部は耐力壁の中心位置にてX・Y方向へ耐力を割り振って検定されるため、実際の耐力壁配置通りにおいては水平構面の検定およびアンカーボルトの検定でNGが生じるほか、斜め壁に接する柱の引張耐力が算出されず、基礎梁・スラブの検定も一部プログラム上で実施できない。';
+    }
 
     // 立面形状文
     const elevTextMap = {
@@ -483,6 +490,11 @@
 
     // 別紙計算書リスト
     const besshiList = [];
+    if (s.planSkewWall) {
+      besshiList.push(
+        '平面斜め壁部の別紙個別検討：一貫構造計算プログラムで直接評価できない斜め壁部および関連部材について、別紙計算書にて①斜め壁換算壁倍率の算定、②一貫計算でNGとなる部分の水平構面（地震力・風圧力）の検定、③斜め壁に接する柱の柱頭・柱脚引張耐力の検定、④アンカーボルトと土台の検定、⑤べた基礎スラブの検定、⑥基礎梁負担面積・負担幅図の作成ならびに基礎梁の断面・配筋の検定を行い、構造安全性を確認する。'
+      );
+    }
     if (s.besshiMerikomi) {
       besshiList.push('柱のめり込み補強検討：一貫構造計算（柱の設計）にてめり込み応力度が許容値を超える柱脚・柱頭部について、土台プレートⅡ等の高耐力座金設置や受材補強等により別紙計算書にて検定比1.0以下を確認する。');
     }
