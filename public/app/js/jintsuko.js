@@ -2,6 +2,7 @@ const BAR_MASTER = { "D10":{area:71.0}, "D13":{area:126.7}, "D16":{area:198.6}, 
 const COVER_MM = 70;
 const LFs = 195;
 const REQUIRED_FIELDS_M = ["posA","posB","posC", "slab_t", "n_bars", "bar_type", "m_L_mid", "m_L_end", "m_S_LD_L", "m_S_LD_R", "m_S_RU_L", "m_S_RU_R"];
+const REQUIRED_FIELDS_BEAM = ["beam_b", "beam_h", "top_n_bars", "top_bar_type", "reinf_n_bars", "reinf_bar_type"];
 const REQUIRED_FIELDS_Q = ["b_width", "q_L", "q_S_L", "q_S_R"];
 
 let openings = [];
@@ -23,9 +24,12 @@ function newOpening() {
     return {
         id: crypto.randomUUID(), posA: "", posB: "", posC: "", slab_t: "150", n_bars: "2", bar_type: "D13",
         m_L_mid: "", m_L_end: "", m_S_LD_L: "", m_S_LD_R: "", m_S_RU_L: "", m_S_RU_R: "",
+        enable_beam_reinf: false, beam_b: "150", beam_h: "450", top_n_bars: "2", top_bar_type: "D13", reinf_n_bars: "2", reinf_bar_type: "D13",
         enable_shear: false, b_width: "450", q_L: "", q_S_L: "", q_S_R: "",
         input_complete: false, judgement: "NA", rmax: null, governing: "",
-        LMa: null, SMa: null, As: null, j: null, LQa: null, SQa: null, ratios: null, abs_used_any: false
+        LMa: null, SMa: null, As: null, j: null,
+        As_top: null, LMa_top: null, SMa_top: null, As_bot: null, LMa_bot: null, SMa_bot: null,
+        LQa: null, SQa: null, ratios: null, abs_used_any: false
     };
 }
 
@@ -33,7 +37,10 @@ function isFilled(v) { return v !== null && v !== undefined && String(v).trim() 
 function toNumberOrNull(v) { if (!isFilled(v)) return null; const n = Number(v); return Number.isFinite(n) ? n : null; }
 function abs(n) { return n < 0 ? -n : n; }
 function getDocumentTitle() {
+    const hasBeam = openings.some(o => o.enable_beam_reinf === true || o.enable_beam_reinf === "true");
     const hasShear = openings.some(o => o.enable_shear === true || o.enable_shear === "true");
+    if (hasBeam && hasShear) return "人通口補強計算書（基礎梁補強筋 ＋ せん断）";
+    if (hasBeam) return "人通口補強計算書（基礎梁補強筋）";
     return hasShear ? "人通口補強計算書（スラブ内割増筋 ＋ せん断）" : "人通口補強計算書（スラブ内割増筋）";
 }
 
@@ -190,16 +197,55 @@ window.updateAllCardsFc = function() {
 
 function computeOne(o) {
     let isComplete = REQUIRED_FIELDS_M.every(k => isFilled(o[k]));
+    let enable_beam = (o.enable_beam_reinf === true || o.enable_beam_reinf === "true");
     let enable_shear = (o.enable_shear === true || o.enable_shear === "true");
+    if (enable_beam && !REQUIRED_FIELDS_BEAM.every(k => isFilled(o[k]))) isComplete = false;
     if (enable_shear && !REQUIRED_FIELDS_Q.every(k => isFilled(o[k]))) isComplete = false;
     o.input_complete = isComplete;
     if (!o.input_complete) { o.judgement = "NA"; return; }
     const slab_t = toNumberOrNull(o.slab_t); const n_bars = toNumberOrNull(o.n_bars); const bm = BAR_MASTER[String(o.bar_type || "")];
     const Ms = { "長期 M中": toNumberOrNull(o.m_L_mid), "長期 M端": toNumberOrNull(o.m_L_end), "短期 左(下) 左側": toNumberOrNull(o.m_S_LD_L), "短期 左(下) 右側": toNumberOrNull(o.m_S_LD_R), "短期 右(上) 左側": toNumberOrNull(o.m_S_RU_L), "短期 右(上) 右側": toNumberOrNull(o.m_S_RU_R) };
-    const As = n_bars * bm.area; const j = (7/8) * (slab_t - COVER_MM);
-    const LMa = (As * LFs * j) / 1_000_000; const SMa = (As * LFs * 1.5 * j) / 1_000_000;
-    o.As = As; o.j = j; o.LMa = LMa; o.SMa = SMa;
-    let rows = [ { label: "長期 M中", M: Ms["長期 M中"], denom: LMa }, { label: "長期 M端", M: Ms["長期 M端"], denom: LMa }, { label: "短期 M左(下) 左側", M: Ms["短期 左(下) 左側"], denom: SMa }, { label: "短期 M左(下) 右側", M: Ms["短期 左(下) 右側"], denom: SMa }, { label: "短期 M右(上) 左側", M: Ms["短期 右(上) 左側"], denom: SMa }, { label: "短期 M右(上) 右側", M: Ms["短期 右(上) 右側"], denom: SMa } ];
+
+    let j, As, LMa, SMa;
+    let rows = [];
+    if (enable_beam) {
+        const beam_h = toNumberOrNull(o.beam_h);
+        const top_n = toNumberOrNull(o.top_n_bars);
+        const top_bm = BAR_MASTER[String(o.top_bar_type || "D13")];
+        const reinf_n = toNumberOrNull(o.reinf_n_bars);
+        const reinf_bm = BAR_MASTER[String(o.reinf_bar_type || "D13")];
+
+        j = (7/8) * (beam_h - COVER_MM);
+        const As_top = top_n * top_bm.area;
+        const As_bot = (n_bars * bm.area) + (reinf_n * reinf_bm.area);
+        const LMa_top = (As_top * LFs * j) / 1_000_000;
+        const SMa_top = LMa_top * 1.5;
+        const LMa_bot = (As_bot * LFs * j) / 1_000_000;
+        const SMa_bot = LMa_bot * 1.5;
+
+        o.As_top = As_top; o.LMa_top = LMa_top; o.SMa_top = SMa_top;
+        o.As_bot = As_bot; o.LMa_bot = LMa_bot; o.SMa_bot = SMa_bot;
+        As = As_bot; LMa = LMa_bot; SMa = SMa_bot;
+        o.As = As; o.j = j; o.LMa = LMa; o.SMa = SMa;
+
+        const SMa_gov = Math.min(SMa_top, SMa_bot);
+        rows = [
+            { label: "長期 M中 (上端)", M: Ms["長期 M中"], denom: LMa_top },
+            { label: "長期 M端 (下端)", M: Ms["長期 M端"], denom: LMa_bot },
+            { label: "短期 M左(下) 左側", M: Ms["短期 左(下) 左側"], denom: SMa_gov },
+            { label: "短期 M左(下) 右側", M: Ms["短期 左(下) 右側"], denom: SMa_gov },
+            { label: "短期 M右(上) 左側", M: Ms["短期 右(上) 左側"], denom: SMa_gov },
+            { label: "短期 M右(上) 右側", M: Ms["短期 右(上) 右側"], denom: SMa_gov }
+        ];
+    } else {
+        As = n_bars * bm.area; j = (7/8) * (slab_t - COVER_MM);
+        LMa = (As * LFs * j) / 1_000_000; SMa = (As * LFs * 1.5 * j) / 1_000_000;
+        o.As_top = null; o.LMa_top = null; o.SMa_top = null;
+        o.As_bot = null; o.LMa_bot = null; o.SMa_bot = null;
+        o.As = As; o.j = j; o.LMa = LMa; o.SMa = SMa;
+        rows = [ { label: "長期 M中", M: Ms["長期 M中"], denom: LMa }, { label: "長期 M端", M: Ms["長期 M端"], denom: LMa }, { label: "短期 M左(下) 左側", M: Ms["短期 左(下) 左側"], denom: SMa }, { label: "短期 M左(下) 右側", M: Ms["短期 左(下) 右側"], denom: SMa }, { label: "短期 M右(上) 左側", M: Ms["短期 右(上) 左側"], denom: SMa }, { label: "短期 M右(上) 右側", M: Ms["短期 右(上) 右側"], denom: SMa } ];
+    }
+
     if (enable_shear) {
         const b_width = toNumberOrNull(o.b_width); const Fc = toNumberOrNull(document.getElementById("p_fc").value) || 18;
         const fs = Fc / 30; const sfs = fs * 1.5; 
@@ -253,7 +299,22 @@ function renderCard(o, idx) {
     gridStress.appendChild(makeInput({id:"m_S_LD_L", label:"短期 左(下) 左側", type:"number", step:"0.001"})); gridStress.appendChild(makeInput({id:"m_S_LD_R", label:"短期 左(下) 右側", type:"number", step:"0.001"})); gridStress.appendChild(makeInput({id:"m_S_RU_L", label:"短期 右(上) 左側", type:"number", step:"0.001"})); gridStress.appendChild(makeInput({id:"m_S_RU_R", label:"短期 右(上) 右側", type:"number", step:"0.001"}));
     stressSec.appendChild(gridStress); card.appendChild(stressSec);
 
-    const toggleWrap = document.createElement("div"); toggleWrap.style.marginTop = "15px"; const chkId = `chk_${o.id}`;
+    const beamToggleWrap = document.createElement("div"); beamToggleWrap.style.marginTop = "15px"; const chkBeamId = `chk_beam_${o.id}`;
+    beamToggleWrap.innerHTML = `<label style="font-weight:bold; color:#2b6cb0; cursor:pointer; display:flex; align-items:center; gap:5px;"><input type="checkbox" id="${chkBeamId}" data-field="enable_beam_reinf" style="width:16px; height:16px;">基礎梁補強筋として行う</label>`;
+    card.appendChild(beamToggleWrap);
+
+    const beamWrap = document.createElement("div"); beamWrap.className = "stress-section beam-reinf-inputs"; beamWrap.style.marginTop = "8px"; beamWrap.style.background = "#ebf8ff"; beamWrap.style.borderColor = "#63b3ed";
+    beamWrap.innerHTML = `<div class="stress-section-title" style="color:#2b6cb0; border-bottom-color:#bee3f8;">基礎梁断面・補強筋設定（下主筋は上段の割増筋を使用、j=7/8×(基礎梁高さ-70mm)）</div>`;
+    const gridBeam = document.createElement("div"); gridBeam.className = "grid"; gridBeam.style.marginTop = "0";
+    gridBeam.appendChild(makeInput({id:"beam_b", label:"基礎梁幅 (mm)", type:"number", step:"10", placeholder:"150"}));
+    gridBeam.appendChild(makeInput({id:"beam_h", label:"基礎梁高さ (mm)", type:"number", step:"10", placeholder:"450"}));
+    gridBeam.appendChild(makeInput({id:"top_n_bars", label:"上主筋(スラブ内) 本数", type:"number", step:"1", placeholder:"2"}));
+    gridBeam.appendChild(makeSelect({id:"top_bar_type", label:"上主筋(スラブ内) 径", options:Object.keys(BAR_MASTER)}));
+    gridBeam.appendChild(makeInput({id:"reinf_n_bars", label:"補強筋 本数", type:"number", step:"1", placeholder:"2"}));
+    gridBeam.appendChild(makeSelect({id:"reinf_bar_type", label:"補強筋 径", options:["D13", "D16"]}));
+    beamWrap.appendChild(gridBeam); card.appendChild(beamWrap);
+
+    const toggleWrap = document.createElement("div"); toggleWrap.style.marginTop = "10px"; const chkId = `chk_${o.id}`;
     toggleWrap.innerHTML = `<label style="font-weight:bold; color:#dd6b20; cursor:pointer; display:flex; align-items:center; gap:5px;"><input type="checkbox" id="${chkId}" data-field="enable_shear" style="width:16px; height:16px;">せん断力（Q）の検定も同時に行う</label>`;
     card.appendChild(toggleWrap);
 
@@ -266,13 +327,14 @@ function renderCard(o, idx) {
     const btnCalc = document.createElement("button"); btnCalc.className = "btn-calc"; btnCalc.textContent = "▶ この箇所を計算・判定実行";
     btnCalc.addEventListener("click", () => {
         card.querySelectorAll("input[type='text'], input[type='number'], select").forEach(el => { o[el.dataset.field] = el.value; });
+        o.enable_beam_reinf = card.querySelector(`[data-field="enable_beam_reinf"]`).checked;
         o.enable_shear = card.querySelector(`[data-field="enable_shear"]`).checked;
         computeOne(o); updateCardComputed(card, o); window.updateGlobalControls();
     });
     card.appendChild(btnCalc);
 
     const res = document.createElement("div"); res.className = "res-footer";
-    res.innerHTML = `<span><strong>As</strong>: <span data-role="As">-</span> mm²</span> <span><strong>j</strong>: <span data-role="j">-</span> mm</span> <span style="border-left:1px solid #cbd5e0; padding-left:10px;"><strong>許容 LMa</strong>: <span data-role="LMa">-</span> kN·m</span> <span><strong>許容 SMa</strong>: <span data-role="SMa">-</span> kN·m</span> <span class="shear-res" style="border-left:1px solid #cbd5e0; padding-left:10px;"><strong>許容 LQa</strong>: <span data-role="LQa">-</span> kN</span> <span class="shear-res"><strong>許容 SQa</strong>: <span data-role="SQa">-</span> kN</span> <span style="margin-left:auto; background:#fed7d7; padding:2px 8px; border-radius:4px;"><strong>最大検定比</strong>: <span data-role="rmax" class="val-hl">-</span> (<span data-role="gov" style="font-size:0.9em; color:#4a5568;">-</span>)</span>`;
+    res.innerHTML = `<span><strong>As</strong>: <span data-role="As">-</span> mm²</span> <span><strong>j</strong>: <span data-role="j">-</span> mm</span> <span class="beam-res" style="border-left:1px solid #cbd5e0; padding-left:10px;"><strong>上端 LMa/SMa</strong>: <span data-role="LMa_top">-</span> / <span data-role="SMa_top">-</span> kN·m</span> <span class="beam-res"><strong>下端 LMa/SMa</strong>: <span data-role="LMa_bot">-</span> / <span data-role="SMa_bot">-</span> kN·m</span> <span class="slab-res" style="border-left:1px solid #cbd5e0; padding-left:10px;"><strong>許容 LMa</strong>: <span data-role="LMa">-</span> kN·m</span> <span class="slab-res"><strong>許容 SMa</strong>: <span data-role="SMa">-</span> kN·m</span> <span class="shear-res" style="border-left:1px solid #cbd5e0; padding-left:10px;"><strong>許容 LQa</strong>: <span data-role="LQa">-</span> kN</span> <span class="shear-res"><strong>許容 SQa</strong>: <span data-role="SQa">-</span> kN</span> <span style="margin-left:auto; background:#fed7d7; padding:2px 8px; border-radius:4px;"><strong>最大検定比</strong>: <span data-role="rmax" class="val-hl">-</span> (<span data-role="gov" style="font-size:0.9em; color:#4a5568;">-</span>)</span>`;
     card.appendChild(res);
 
     card.querySelectorAll("input,select").forEach(el => {
@@ -302,6 +364,23 @@ function renderCard(o, idx) {
         });
     });
 
+    const chkBeam = card.querySelector(`[data-field="enable_beam_reinf"]`);
+    if (chkBeam) {
+        beamWrap.style.display = chkBeam.checked ? "block" : "none";
+        chkBeam.addEventListener("change", (e) => {
+            beamWrap.style.display = e.target.checked ? "block" : "none";
+            o.enable_beam_reinf = e.target.checked;
+            if (e.target.checked && o.beam_b) {
+                const bwEl = card.querySelector(`[data-field="b_width"]`);
+                if (bwEl && (!bwEl.value || bwEl.value === "450")) {
+                    bwEl.value = o.beam_b;
+                    o.b_width = o.beam_b;
+                }
+            }
+            window.updateGlobalControls();
+        });
+    }
+
     const chk = card.querySelector(`[data-field="enable_shear"]`);
     if (chk) {
         shearWrap.style.display = chk.checked ? "block" : "none";
@@ -318,8 +397,20 @@ function renderCard(o, idx) {
 function updateCardComputed(card, o) {
     const pill = card.querySelector('[data-role="pill"]'); pill.className = "pill " + (o.judgement === "OK" ? "ok" : (o.judgement === "NG" ? "ng" : "na")); pill.textContent = (o.judgement === "OK") ? "OK" : ((o.judgement === "NG") ? "NG" : "判定待ち");
     const fnum = (n, d=2) => (n === null || n === undefined || !Number.isFinite(n)) ? "-" : n.toFixed(d);
-    card.querySelector('[data-role="As"]').textContent = fnum(o.As, 1); card.querySelector('[data-role="j"]').textContent = fnum(o.j, 1);
-    card.querySelector('[data-role="LMa"]').textContent = fnum(o.LMa, 2); card.querySelector('[data-role="SMa"]').textContent = fnum(o.SMa, 2);
+    const isBeam = (o.enable_beam_reinf === true || o.enable_beam_reinf === "true");
+    card.querySelector('[data-role="As"]').textContent = isBeam ? `${fnum(o.As_top, 1)} / ${fnum(o.As_bot, 1)}` : fnum(o.As, 1);
+    card.querySelector('[data-role="j"]').textContent = fnum(o.j, 1);
+    card.querySelectorAll('.beam-res').forEach(el => el.style.display = isBeam ? "inline" : "none");
+    card.querySelectorAll('.slab-res').forEach(el => el.style.display = isBeam ? "none" : "inline");
+    if (isBeam) {
+        card.querySelector('[data-role="LMa_top"]').textContent = fnum(o.LMa_top, 2);
+        card.querySelector('[data-role="SMa_top"]').textContent = fnum(o.SMa_top, 2);
+        card.querySelector('[data-role="LMa_bot"]').textContent = fnum(o.LMa_bot, 2);
+        card.querySelector('[data-role="SMa_bot"]').textContent = fnum(o.SMa_bot, 2);
+    } else {
+        card.querySelector('[data-role="LMa"]').textContent = fnum(o.LMa, 2);
+        card.querySelector('[data-role="SMa"]').textContent = fnum(o.SMa, 2);
+    }
     card.querySelectorAll('.shear-res').forEach(el => el.style.display = (o.enable_shear === true || o.enable_shear === "true") ? "inline" : "none");
     card.querySelector('[data-role="LQa"]').textContent = fnum(o.LQa, 2); card.querySelector('[data-role="SQa"]').textContent = fnum(o.SQa, 2);
     card.querySelector('[data-role="rmax"]').textContent = fnum(o.rmax, 3); card.querySelector('[data-role="gov"]').textContent = o.governing || "-";
@@ -370,6 +461,8 @@ window.syncDomToOpenings = function() {
         card.querySelectorAll("input[type='text'], input[type='number'], select").forEach(el => {
             if (el.dataset.field) o[el.dataset.field] = el.value;
         });
+        const chkBeam = card.querySelector(`[data-field="enable_beam_reinf"]`);
+        if (chkBeam) o.enable_beam_reinf = chkBeam.checked;
         const chk = card.querySelector(`[data-field="enable_shear"]`);
         if (chk) o.enable_shear = chk.checked;
     });
@@ -543,18 +636,23 @@ window.updatePrintPreview = function() {
         page.appendChild(header);
 
         if (pIdx === 0) {
+            const hasBeam = openings.some(o => o.enable_beam_reinf === true || o.enable_beam_reinf === "true");
             const hasShear = openings.some(o => o.enable_shear === true || o.enable_shear === "true");
             const fig = document.createElement("div"); fig.className = "spec-figure";
-            fig.innerHTML = `<div class="spec-cap" style="border-bottom:1px solid #ccc; padding-bottom:5px; margin-bottom:10px;">計算仕様（参考配筋図）</div><div class="spec-images"><img src="../imag/j01.png" alt="断面図" loading="eager"><img src="../imag/j02.png" alt="斜視図" loading="eager"></div><div style="font-size:8pt; line-height:1.6; padding-left:20px;">・本計算は、基礎スラブ内に配置する人通口下部の引張主筋（割増筋）の曲げ耐力${hasShear ? '、およびせん断耐力の略算検定です' : 'の略算検定です'}。<br>・鉄筋の許容引張応力度（長期）は <b>LFs = ${LFs} N/mm²</b> (SD295A相当) を用います。<br>・鉄筋のかぶり厚さは <b>${COVER_MM} mm</b> とし、応力中心距離 <b>j = 7/8 d</b> にて算定します。<br>${hasShear ? `・せん断検定を行う場合、コンクリート強度は <b>Fc = ${escapeHtml(p.fc)} N/mm²</b>（α=1.0）として許容せん断力を算定します。<br>` : ''}・短期許容耐力は長期の1.5倍とし、各応力ケースにおける最大検定比 ≦ 1.00 で OK とします。</div>`;
+            fig.innerHTML = `<div class="spec-cap" style="border-bottom:1px solid #ccc; padding-bottom:5px; margin-bottom:10px;">計算仕様（参考配筋図）</div><div class="spec-images"><img src="../imag/j01.png" alt="断面図" loading="eager"><img src="../imag/j02.png" alt="斜視図" loading="eager"></div><div style="font-size:8pt; line-height:1.6; padding-left:20px;">・本計算は、${hasBeam ? '基礎梁補強筋（スラブ内上主筋および下主筋＋補強筋）の許容曲げ耐力' : '基礎スラブ内に配置する人通口下部の引張主筋（割増筋）の曲げ耐力'}${hasShear ? '、およびせん断耐力の略算検定です' : 'の略算検定です'}。<br>・鉄筋の許容引張応力度（長期）は <b>LFs = ${LFs} N/mm²</b> (SD295A相当) を用います。<br>・鉄筋のかぶり厚さは <b>${COVER_MM} mm</b> とし、応力中心距離 <b>j = 7/8 d</b>（${hasBeam ? '基礎梁補強筋時は 7/8×(基礎梁高さ - 70mm)' : '7/8×(スラブ厚 - 70mm)'}）にて算定します。<br>${hasShear ? `・せん断検定を行う場合、コンクリート強度は <b>Fc = ${escapeHtml(p.fc)} N/mm²</b>（α=1.0）として許容せん断力を算定します。<br>` : ''}・短期許容耐力は長期の1.5倍とし、各応力ケースにおける最大検定比 ≦ 1.00 で OK とします。</div>`;
             page.appendChild(fig);
         }
 
         const body = document.createElement("div"); body.className = "page-body";
         chunk.forEach((o, idx) => {
             const block = document.createElement("div"); block.className = "block";
-            const no = (pIdx*perPage) + idx + 1; const pos = (o.posA && o.posB && o.posC) ? `${o.posA}通り ${o.posB}-${o.posC}間` : "—"; const isShearON = (o.enable_shear === true || o.enable_shear === "true");
+            const no = (pIdx*perPage) + idx + 1; const pos = (o.posA && o.posB && o.posC) ? `${o.posA}通り ${o.posB}-${o.posC}間` : "—"; const isBeamON = (o.enable_beam_reinf === true || o.enable_beam_reinf === "true"); const isShearON = (o.enable_shear === true || o.enable_shear === "true");
             const rows = (o.ratios || []).map(r => `<tr><td>${escapeHtml(r.label)}</td><td class="num">${fmt(r.M)}</td><td class="num">${fmt(r.Mabs)}</td><td class="num">${fnum(r.ratio, 3)}</td></tr>`).join("");
-            block.innerHTML = `<div class="block-head"><div class="bno">人通口 No.${no}</div><div class="bpos">${escapeHtml(pos)}</div><div class="bjudge ${o.judgement === "OK" ? "ok" : (o.judgement === "NG" ? "ng" : "na")}">${o.judgement === "OK" ? "判定：OK" : (o.judgement === "NG" ? "判定：NG" : "未計算")}</div></div><div class="kv"><div><span class="k">スラブ厚:</span><span class="v">${fmt(o.slab_t)} mm</span></div><div><span class="k">割増筋:</span><span class="v">${fmt(o.n_bars)} - ${escapeHtml(o.bar_type)}</span></div><div><span class="k">許容 LMa:</span><span class="v">${fnum(o.LMa, 2)} kN·m</span></div><div><span class="k">許容 SMa:</span><span class="v">${fnum(o.SMa, 2)} kN·m</span></div>${isShearON ? `<div><span class="k">基礎幅 b:</span><span class="v">${fmt(o.b_width)} mm</span></div><div></div><div><span class="k">許容 LQa:</span><span class="v">${fnum(o.LQa, 2)} kN</span></div><div><span class="k">許容 SQa:</span><span class="v">${fnum(o.SQa, 2)} kN</span></div>` : ''}<div style="grid-column: 1 / 3; border-top:1px dashed #ccc; padding-top:2px; margin-top:2px;"><span class="k" style="width:auto;">最大検定比:</span><span class="v" style="color:red; margin-left:5px;">${fnum(o.rmax, 3)}</span><span style="margin-left:10px; color:#555;">(支配: ${escapeHtml(o.governing)})</span></div></div><div class="cond"><div class="ct" style="font-weight:bold;">[断面諸元]</div><div class="cv">As = ${fnum(o.As, 1)} mm² / j = ${fnum(o.j, 1)} mm / LFs = ${LFs} N/mm²</div></div><table class="tbl"><thead><tr><th>荷重ケース (${isShearON ? 'M / Q' : 'M'})</th><th class="num">入力値<br/><span class="u">(kN·m${isShearON ? ' / kN' : ''})</span></th><th class="num">検定用 絶対値<br/><span class="u">(kN·m${isShearON ? ' / kN' : ''})</span></th><th class="num">検定比<br/><span class="u">(|入力|/許容)</span></th></tr></thead><tbody>${rows || `<tr><td colspan="4">—</td></tr>`}</tbody></table>`;
+            const kvSpecHtml = isBeamON
+                ? `<div><span class="k">基礎梁:</span><span class="v">${fmt(o.beam_b)}×${fmt(o.beam_h)} mm</span></div><div><span class="k">上主筋:</span><span class="v">${fmt(o.top_n_bars)}-${escapeHtml(o.top_bar_type)}</span></div><div><span class="k">下主筋:</span><span class="v">${fmt(o.n_bars)}-${escapeHtml(o.bar_type)}</span></div><div><span class="k">補強筋:</span><span class="v">${fmt(o.reinf_n_bars)}-${escapeHtml(o.reinf_bar_type)}</span></div><div><span class="k">上 LMa:</span><span class="v">${fnum(o.LMa_top, 2)} kN·m</span></div><div><span class="k">上 SMa:</span><span class="v">${fnum(o.SMa_top, 2)} kN·m</span></div><div><span class="k">下 LMa:</span><span class="v">${fnum(o.LMa_bot, 2)} kN·m</span></div><div><span class="k">下 SMa:</span><span class="v">${fnum(o.SMa_bot, 2)} kN·m</span></div>`
+                : `<div><span class="k">スラブ厚:</span><span class="v">${fmt(o.slab_t)} mm</span></div><div><span class="k">割増筋:</span><span class="v">${fmt(o.n_bars)} - ${escapeHtml(o.bar_type)}</span></div><div><span class="k">許容 LMa:</span><span class="v">${fnum(o.LMa, 2)} kN·m</span></div><div><span class="k">許容 SMa:</span><span class="v">${fnum(o.SMa, 2)} kN·m</span></div>`;
+            const asDisp = isBeamON ? `上As=${fnum(o.As_top, 1)} / 下As=${fnum(o.As_bot, 1)} mm²` : `As = ${fnum(o.As, 1)} mm²`;
+            block.innerHTML = `<div class="block-head"><div class="bno">人通口 No.${no}</div><div class="bpos">${escapeHtml(pos)}</div><div class="bjudge ${o.judgement === "OK" ? "ok" : (o.judgement === "NG" ? "ng" : "na")}">${o.judgement === "OK" ? "判定：OK" : (o.judgement === "NG" ? "判定：NG" : "未計算")}</div></div><div class="kv">${kvSpecHtml}${isShearON ? `<div><span class="k">基礎幅 b:</span><span class="v">${fmt(o.b_width)} mm</span></div><div></div><div><span class="k">許容 LQa:</span><span class="v">${fnum(o.LQa, 2)} kN</span></div><div><span class="k">許容 SQa:</span><span class="v">${fnum(o.SQa, 2)} kN</span></div>` : ''}<div style="grid-column: 1 / 3; border-top:1px dashed #ccc; padding-top:2px; margin-top:2px;"><span class="k" style="width:auto;">最大検定比:</span><span class="v" style="color:red; margin-left:5px;">${fnum(o.rmax, 3)}</span><span style="margin-left:10px; color:#555;">(支配: ${escapeHtml(o.governing)})</span></div></div><div class="cond"><div class="ct" style="font-weight:bold;">[断面諸元]</div><div class="cv">${asDisp} / j = ${fnum(o.j, 1)} mm / LFs = ${LFs} N/mm²</div></div><table class="tbl"><thead><tr><th>荷重ケース (${isShearON ? 'M / Q' : 'M'})</th><th class="num">入力値<br/><span class="u">(kN·m${isShearON ? ' / kN' : ''})</span></th><th class="num">検定用 絶対値<br/><span class="u">(kN·m${isShearON ? ' / kN' : ''})</span></th><th class="num">検定比<br/><span class="u">(|入力|/許容)</span></th></tr></thead><tbody>${rows || `<tr><td colspan="4">—</td></tr>`}</tbody></table>`;
             body.appendChild(block);
         });
         page.appendChild(body);
