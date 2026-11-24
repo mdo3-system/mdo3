@@ -61,4 +61,12 @@ export const DEFAULT_SLAB_COMMON = {
   longBar: 'D10@300'
 };
 
+export const DEFAULT_SUB_LAYER = {
+  showSutecon: true,
+  suteconT: 30,
+  showSaiseki: true,
+  saisekiT: 60,
+  showSubDims: false
+};
+
 export const STORAGE_KEY = 'FOUNDATION_CAD_PRO_STATE_V5';

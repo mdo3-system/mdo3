@@ -3,7 +3,7 @@
  * 基礎梁CAD プロジェクト状態管理・ストレージ同期
  */
 
-import { DEFAULT_BEAMS, DEFAULT_AVG_GL, DEFAULT_SLAB_COMMON, STORAGE_KEY } from './foundation_constants.js';
+import { DEFAULT_BEAMS, DEFAULT_AVG_GL, DEFAULT_SLAB_COMMON, DEFAULT_SUB_LAYER, STORAGE_KEY } from './foundation_constants.js';
 
 class FoundationStateManager {
   constructor() {
@@ -11,6 +11,7 @@ class FoundationStateManager {
     this.currentBeamIndex = 0;
     this.avgGlConfig = JSON.parse(JSON.stringify(DEFAULT_AVG_GL));
     this.slabCommon = JSON.parse(JSON.stringify(DEFAULT_SLAB_COMMON));
+    this.subLayerConfig = JSON.parse(JSON.stringify(DEFAULT_SUB_LAYER));
     this.listeners = new Set();
   }
 
@@ -56,6 +57,12 @@ class FoundationStateManager {
     this.notify('updateSlab', this.slabCommon);
   }
 
+  updateSubLayerParam(key, val) {
+    this.subLayerConfig[key] = val;
+    this.autoSave();
+    this.notify('updateSubLayer', this.subLayerConfig);
+  }
+
   addNewBeam() {
     const nextNum = this.beamList.length + 1;
     const newId = `FG${nextNum}`;
@@ -97,7 +104,8 @@ class FoundationStateManager {
         beamList: this.beamList,
         currentBeamIndex: this.currentBeamIndex,
         avgGlConfig: this.avgGlConfig,
-        slabCommon: this.slabCommon
+        slabCommon: this.slabCommon,
+        subLayerConfig: this.subLayerConfig
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
@@ -115,6 +123,7 @@ class FoundationStateManager {
           this.currentBeamIndex = Math.min(state.currentBeamIndex || 0, this.beamList.length - 1);
           if (state.avgGlConfig) this.avgGlConfig = state.avgGlConfig;
           if (state.slabCommon) this.slabCommon = state.slabCommon;
+          if (state.subLayerConfig) this.subLayerConfig = { ...DEFAULT_SUB_LAYER, ...state.subLayerConfig };
           return true;
         }
       }
@@ -131,7 +140,8 @@ class FoundationStateManager {
       date: new Date().toISOString(),
       beamList: this.beamList,
       avgGlConfig: this.avgGlConfig,
-      slabCommon: this.slabCommon
+      slabCommon: this.slabCommon,
+      subLayerConfig: this.subLayerConfig
     };
     const jsonStr = JSON.stringify(state, null, 2);
     const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
@@ -149,6 +159,7 @@ class FoundationStateManager {
         this.currentBeamIndex = 0;
         if (state.avgGlConfig) this.avgGlConfig = state.avgGlConfig;
         if (state.slabCommon) this.slabCommon = state.slabCommon;
+        if (state.subLayerConfig) this.subLayerConfig = { ...DEFAULT_SUB_LAYER, ...state.subLayerConfig };
         this.autoSave();
         this.notify('loadState', this.beamList);
         return true;

@@ -13,8 +13,13 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     showTable = true,
     originX = 380,
     originY = 140,
-    isCompact = false
+    isCompact = false,
+    subLayerConfig = {}
   } = options;
+
+  const suteconH = (subLayerConfig.showSutecon !== false) ? Math.max(0, Number(subLayerConfig.suteconT ?? 30)) : 0;
+  const saisekiH = (subLayerConfig.showSaiseki !== false) ? Math.max(0, Number(subLayerConfig.saisekiT ?? 60)) : 0;
+  const showSubDims = subLayerConfig.showSubDims === true;
 
   let g = targetContainerOrGroup;
   if (typeof g === 'string') {
@@ -43,7 +48,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const ySlabTop = yGl - (beam.glToSlab || 50);
   const ySlabBot = ySlabTop + (beam.slabT || 180);
   const yBaseBot = yGl + embedH;
-  const subThick = 60;
+  const subThick = saisekiH;
+  const ySubBot = yBaseBot + suteconH + saisekiH;
 
   const yAvgGl = yGl - (avgGlConfig.diff || 0);
 
@@ -148,8 +154,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   text(`仕様: ${stemTypeDesc}・${slabTypeDesc} | 幅${stemW}×梁成D${concD}mm (全高${totalH}mm)`, xStemCenter, originY - 38, "#94a3b8", 11, "middle");
 
   // 通り芯
-  line(xAxis, originY - 20, xAxis, yBaseBot + 90, "#4ade80", 1, "6,4,2,4");
-  text(`通り芯`, xAxis, yBaseBot + 105, "#4ade80", 10, "middle");
+  line(xAxis, originY - 20, xAxis, ySubBot + 80, "#4ade80", 1, "6,4,2,4");
+  text(`通り芯`, xAxis, ySubBot + 95, "#4ade80", 10, "middle");
 
   // 2. 躯体コンクリート幾何
   const xBreak = originX + 700;
@@ -163,6 +169,17 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
 
   // 天端がスラブと揃うかどうか
   const isSlabFlush = (aboveGl <= (beam.glToSlab || 50));
+
+  const drawGravelXs = (x1, x2, yTopG, hG) => {
+    if (hG <= 0 || x2 - x1 < 30) return;
+    const sz = Math.min(hG * 0.28, 14);
+    const cy = yTopG + hG / 2;
+    const step = 90;
+    for (let cx = x1 + 40; cx <= x2 - 30; cx += step) {
+      line(cx - sz, cy - sz, cx + sz, cy + sz, "#94a3b8", 1.2);
+      line(cx - sz, cy + sz, cx + sz, cy - sz, "#94a3b8", 1.2);
+    }
+  };
 
   if (isFG1) {
     const topY = isSlabFlush ? ySlabTop : yConcTop;
@@ -181,18 +198,33 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     }
     poly(concPts, "#ffffff", "none", 3.5);
 
-    const gravelPts = [
-      [xOutFace - 40, yBaseBot],
-      [xBaseEnd, yBaseBot],
-      [xSlopeEnd, ySlabBot],
-      [xBreak, ySlabBot],
-      [xBreak, ySlabBot + subThick],
-      [xSlopeEnd + 20, ySlabBot + subThick],
-      [xBaseEnd + 20, yBaseBot + subThick],
-      [xOutFace - 40, yBaseBot + subThick]
-    ];
-    poly(gravelPts, "#64748b", "rgba(100,116,139,0.15)", 1);
-    drawBreak(xBreak, ySlabTop - 25, ySlabBot + subThick + 25);
+    if (suteconH > 0) {
+      poly([
+        [xOutFace - 40, yBaseBot],
+        [xBaseEnd + 40, yBaseBot],
+        [xBaseEnd + 40, yBaseBot + suteconH],
+        [xOutFace - 40, yBaseBot + suteconH]
+      ], "#94a3b8", "rgba(148,163,184,0.22)", 1.2);
+    }
+
+    if (saisekiH > 0) {
+      const yFootGTop = yBaseBot + suteconH;
+      const gravelPts = [
+        [xOutFace - 40, yFootGTop],
+        [xBaseEnd + 40, yFootGTop],
+        [xBaseEnd + 40, yBaseBot],
+        [xSlopeEnd, ySlabBot],
+        [xBreak, ySlabBot],
+        [xBreak, ySlabBot + saisekiH],
+        [xSlopeEnd + 20, ySlabBot + saisekiH],
+        [xBaseEnd + 40, yFootGTop + saisekiH],
+        [xOutFace - 40, yFootGTop + saisekiH]
+      ];
+      poly(gravelPts, "#64748b", "rgba(100,116,139,0.15)", 1);
+      drawGravelXs(xOutFace - 40, xBaseEnd + 40, yFootGTop, saisekiH);
+      drawGravelXs(xSlopeEnd + 10, xBreak, ySlabBot, saisekiH);
+    }
+    drawBreak(xBreak, ySlabTop - 25, ySlabBot + saisekiH + 25);
 
   } else if (isFG1Both) {
     const topY = isSlabFlush ? ySlabTop : yConcTop;
@@ -211,23 +243,40 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     }
     poly(concPts, "#ffffff", "none", 3.5);
 
-    const gravelPts = [
-      [xBreakL, ySlabBot],
-      [xSlopeStartL, ySlabBot],
-      [xBaseStart, yBaseBot],
-      [xBaseEnd, yBaseBot],
-      [xSlopeEnd, ySlabBot],
-      [xBreakR, ySlabBot],
-      [xBreakR, ySlabBot + subThick],
-      [xSlopeEnd + 20, ySlabBot + subThick],
-      [xBaseEnd + 20, yBaseBot + subThick],
-      [xBaseStart - 20, yBaseBot + subThick],
-      [xSlopeStartL - 20, ySlabBot + subThick],
-      [xBreakL, ySlabBot + subThick]
-    ];
-    poly(gravelPts, "#64748b", "rgba(100,116,139,0.15)", 1);
-    drawBreak(xBreakL, ySlabTop - 25, ySlabBot + subThick + 25);
-    drawBreak(xBreakR, ySlabTop - 25, ySlabBot + subThick + 25);
+    if (suteconH > 0) {
+      poly([
+        [xBaseStart - 30, yBaseBot],
+        [xBaseEnd + 30, yBaseBot],
+        [xBaseEnd + 30, yBaseBot + suteconH],
+        [xBaseStart - 30, yBaseBot + suteconH]
+      ], "#94a3b8", "rgba(148,163,184,0.22)", 1.2);
+    }
+
+    if (saisekiH > 0) {
+      const yFootGTop = yBaseBot + suteconH;
+      const gravelPts = [
+        [xBreakL, ySlabBot],
+        [xSlopeStartL, ySlabBot],
+        [xBaseStart - 30, yBaseBot],
+        [xBaseStart - 30, yFootGTop],
+        [xBaseEnd + 30, yFootGTop],
+        [xBaseEnd + 30, yBaseBot],
+        [xSlopeEnd, ySlabBot],
+        [xBreakR, ySlabBot],
+        [xBreakR, ySlabBot + saisekiH],
+        [xSlopeEnd + 20, ySlabBot + saisekiH],
+        [xBaseEnd + 30, yFootGTop + saisekiH],
+        [xBaseStart - 30, yFootGTop + saisekiH],
+        [xSlopeStartL - 20, ySlabBot + saisekiH],
+        [xBreakL, ySlabBot + saisekiH]
+      ];
+      poly(gravelPts, "#64748b", "rgba(100,116,139,0.15)", 1);
+      drawGravelXs(xBreakL, xSlopeStartL - 10, ySlabBot, saisekiH);
+      drawGravelXs(xBaseStart - 30, xBaseEnd + 30, yFootGTop, saisekiH);
+      drawGravelXs(xSlopeEnd + 10, xBreakR, ySlabBot, saisekiH);
+    }
+    drawBreak(xBreakL, ySlabTop - 25, ySlabBot + saisekiH + 25);
+    drawBreak(xBreakR, ySlabTop - 25, ySlabBot + saisekiH + 25);
 
   } else {
     let concPts = [];
@@ -245,12 +294,39 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     }
     poly(concPts, "#ffffff", "none", 3.5);
 
-    poly([
-      [xBreakL, yBaseBot], [xBreakR, yBaseBot], [xBreakR, yBaseBot + subThick], [xBreakL, yBaseBot + subThick]
-    ], "#64748b", "rgba(100,116,139,0.15)", 1);
+    if (suteconH > 0) {
+      const sL = (yBaseBot > ySlabBot) ? (xOutFace - 30) : xBreakL;
+      const sR = (yBaseBot > ySlabBot) ? (xInFace + 30) : xBreakR;
+      poly([
+        [sL, yBaseBot], [sR, yBaseBot], [sR, yBaseBot + suteconH], [sL, yBaseBot + suteconH]
+      ], "#94a3b8", "rgba(148,163,184,0.22)", 1.2);
+    }
 
-    drawBreak(xBreakL, ySlabTop - 25, yBaseBot + subThick + 25);
-    drawBreak(xBreakR, ySlabTop - 25, yBaseBot + subThick + 25);
+    if (saisekiH > 0) {
+      const yFootGTop = yBaseBot + suteconH;
+      if (yBaseBot > ySlabBot) {
+        poly([
+          [xBreakL, ySlabBot], [xOutFace, ySlabBot], [xOutFace, ySlabBot + saisekiH], [xBreakL, ySlabBot + saisekiH]
+        ], "#64748b", "rgba(100,116,139,0.15)", 1);
+        poly([
+          [xInFace, ySlabBot], [xBreakR, ySlabBot], [xBreakR, ySlabBot + saisekiH], [xInFace, ySlabBot + saisekiH]
+        ], "#64748b", "rgba(100,116,139,0.15)", 1);
+        poly([
+          [xOutFace - 30, yFootGTop], [xInFace + 30, yFootGTop], [xInFace + 30, yFootGTop + saisekiH], [xOutFace - 30, yFootGTop + saisekiH]
+        ], "#64748b", "rgba(100,116,139,0.15)", 1);
+        drawGravelXs(xBreakL, xOutFace, ySlabBot, saisekiH);
+        drawGravelXs(xOutFace - 30, xInFace + 30, yFootGTop, saisekiH);
+        drawGravelXs(xInFace, xBreakR, ySlabBot, saisekiH);
+      } else {
+        poly([
+          [xBreakL, yFootGTop], [xBreakR, yFootGTop], [xBreakR, yFootGTop + saisekiH], [xBreakL, yFootGTop + saisekiH]
+        ], "#64748b", "rgba(100,116,139,0.15)", 1);
+        drawGravelXs(xBreakL, xBreakR, yFootGTop, saisekiH);
+      }
+    }
+
+    drawBreak(xBreakL, ySlabTop - 25, ySubBot + 25);
+    drawBreak(xBreakR, ySlabTop - 25, ySubBot + 25);
   }
 
   // レベラー（天端がスラブと揃うときは不要）
@@ -648,14 +724,25 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
 
   if (isFG1) {
     if (!isMatchStem && toeW > 0) {
-      dimL(xOutFace, yBaseBot + 30, xInFace, yBaseBot + 30, `${stemW}mm`, false, 0, -1);
-      dimL(xInFace, yBaseBot + 30, xBaseEnd, yBaseBot + 30, `${toeW}mm`, false, 0, -1);
-      dimL(xOutFace, yBaseBot + 65, xBaseEnd, yBaseBot + 65, `底盤幅 ${totalBaseW}mm`, false, 0, -1);
+      dimL(xOutFace, ySubBot + 25, xInFace, ySubBot + 25, `${stemW}mm`, false, 0, -1);
+      dimL(xInFace, ySubBot + 25, xBaseEnd, ySubBot + 25, `${toeW}mm`, false, 0, -1);
+      dimL(xOutFace, ySubBot + 60, xBaseEnd, ySubBot + 60, `底盤幅 ${totalBaseW}mm`, false, 0, -1);
     } else {
-      dimL(xOutFace, yBaseBot + 30, xBaseEnd, yBaseBot + 30, `${totalBaseW}mm`, false, 0, -1);
+      dimL(xOutFace, ySubBot + 25, xBaseEnd, ySubBot + 25, `${totalBaseW}mm`, false, 0, -1);
     }
   } else if (isFG1Both) {
-    dimL(xBaseStart, yBaseBot + 30, xBaseEnd, yBaseBot + 30, `底盤幅 ${totalBaseW}mm`, false, 0, -1);
+    dimL(xBaseStart, ySubBot + 25, xBaseEnd, ySubBot + 25, `底盤幅 ${totalBaseW}mm`, false, 0, -1);
+  }
+
+  // 捨てコン・砕石の寸法明示（オプション）
+  if (showSubDims) {
+    const dimX = isFG1Family ? (xBaseEnd + 60) : (xInFace + 60);
+    if (suteconH > 0) {
+      dimL(dimX, yBaseBot, dimX, yBaseBot + suteconH, `捨てコン ${suteconH}mm`, true, 0, 1, "#94a3b8");
+    }
+    if (saisekiH > 0) {
+      dimL(dimX, yBaseBot + suteconH, dimX, yBaseBot + suteconH + saisekiH, `砕石 ${saisekiH}mm`, true, 0, 1, "#94a3b8");
+    }
   }
 
   // 5. 基準レベル対比表 ＆ 【dt・有効梁成d 計算値表示】

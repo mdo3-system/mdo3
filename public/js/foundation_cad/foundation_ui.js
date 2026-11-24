@@ -85,7 +85,7 @@ export class FoundationCadUI {
     const btnDxf = document.getElementById('btnExportAllDXF');
     if (btnDxf) {
       btnDxf.onclick = () => {
-        generateAllBeamsDxf(foundationState.beamList, foundationState.avgGlConfig, foundationState.slabCommon);
+        generateAllBeamsDxf(foundationState.beamList, foundationState.avgGlConfig, foundationState.slabCommon, foundationState.subLayerConfig);
       };
     }
 
@@ -227,6 +227,24 @@ export class FoundationCadUI {
       if (!isNaN(num)) {
         foundationState.updateCurrentBeamParam('centerLineOffset', num);
       }
+    });
+
+    // 捨てコン・砕石設定
+    const bindSubChk = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.onchange = (e) => foundationState.updateSubLayerParam(key, e.target.checked);
+    };
+    bindSubChk('chkShowSutecon', 'showSutecon');
+    bindSubChk('chkShowSaiseki', 'showSaiseki');
+    bindSubChk('chkShowSubDims', 'showSubDims');
+
+    onInput('suteconT', (val) => {
+      const num = Math.max(0, parseInt(val, 10) || 0);
+      foundationState.updateSubLayerParam('suteconT', num);
+    });
+    onInput('saisekiT', (val) => {
+      const num = Math.max(0, parseInt(val, 10) || 0);
+      foundationState.updateSubLayerParam('saisekiT', num);
     });
 
     // 4. 主筋・スターラップ
@@ -490,6 +508,16 @@ export class FoundationCadUI {
     const txtDiff = document.getElementById('txtAvgGlDiff');
     if (txtDiff) txtDiff.textContent = (foundationState.avgGlConfig.diff >= 0 ? '+' : '') + foundationState.avgGlConfig.diff + ' mm';
 
+    const sub = foundationState.subLayerConfig || {};
+    const chkSut = document.getElementById('chkShowSutecon');
+    if (chkSut) chkSut.checked = sub.showSutecon !== false;
+    this.setVal('suteconT', sub.suteconT !== undefined ? sub.suteconT : 30);
+    const chkSai = document.getElementById('chkShowSaiseki');
+    if (chkSai) chkSai.checked = sub.showSaiseki !== false;
+    this.setVal('saisekiT', sub.saisekiT !== undefined ? sub.saisekiT : 60);
+    const chkSubD = document.getElementById('chkShowSubDims');
+    if (chkSubD) chkSubD.checked = sub.showSubDims === true;
+
     const wrapToe = document.getElementById('wrapBaseToeWidth');
     if (wrapToe) wrapToe.style.display = (b.baseSpec === 'FG1' || b.baseSpec === 'FG1_BOTH') ? 'block' : 'none';
   }
@@ -515,7 +543,8 @@ export class FoundationCadUI {
     setTxt('txtSlabT', (b.slabT || 180) + ' mm');
 
     renderFoundationSvg('viewportGroup', b, foundationState.avgGlConfig, foundationState.slabCommon, {
-      showTable: true
+      showTable: true,
+      subLayerConfig: foundationState.subLayerConfig
     });
     this.applyTransform();
   }

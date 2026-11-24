@@ -228,6 +228,34 @@
             <input type="number" id="centerLineOffset" value="75" min="-200" max="400" step="5" class="w-full bg-slate-800 border border-slate-600 rounded px-1.5 py-1 font-mono text-xs text-emerald-300">
           </div>
         </div>
+
+        <!-- 捨てコン・砕石設定 -->
+        <div class="pt-2 border-t border-slate-600/60 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300 font-bold">
+              <input type="checkbox" id="chkShowSutecon" checked class="accent-cyan-500 rounded">
+              <span>捨てコン描画</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <input type="number" id="suteconT" value="30" min="0" max="150" step="10" class="w-16 bg-slate-800 border border-slate-600 rounded px-1.5 py-0.5 font-mono text-xs text-right text-cyan-300">
+              <span class="text-slate-400 text-[10px]">mm</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300 font-bold">
+              <input type="checkbox" id="chkShowSaiseki" checked class="accent-cyan-500 rounded">
+              <span>砕石描画 (×記号)</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <input type="number" id="saisekiT" value="60" min="0" max="200" step="10" class="w-16 bg-slate-800 border border-slate-600 rounded px-1.5 py-0.5 font-mono text-xs text-right text-cyan-300">
+              <span class="text-slate-400 text-[10px]">mm</span>
+            </div>
+          </div>
+          <label class="flex items-center gap-1.5 cursor-pointer text-slate-400 text-[11px] pt-0.5">
+            <input type="checkbox" id="chkShowSubDims" class="accent-amber-500 rounded">
+            <span>捨てコン・砕石の寸法を明示する</span>
+          </label>
+        </div>
       </div>
 
       <!-- 4. 配筋仕様 ＆ スターラップ加算設定 -->
