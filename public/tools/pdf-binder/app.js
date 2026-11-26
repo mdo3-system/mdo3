@@ -1366,7 +1366,11 @@
     ].filter(Boolean);
 
     statusEl.classList.remove('hidden');
-    statusEl.innerHTML = `✅ 確認申請書連携中${extraNote ? `（${escapeHtml(extraNote)}）` : ''}: ${parts.join(' ／ ') || '読込完了'}`;
+    if (parts.length === 0) {
+      statusEl.innerHTML = `⚠️ <strong>${escapeHtml(data.fileName || '確認申請書')}</strong> から項目を抽出できませんでした（テキスト層がない、または非対応様式の可能性があります）。`;
+    } else {
+      statusEl.innerHTML = `✅ 確認申請書連携中${extraNote ? `（${escapeHtml(extraNote)}）` : ''}: ${parts.join(' ／ ')}`;
+    }
     if (btnReapply) btnReapply.classList.remove('hidden');
     if (btnClear) btnClear.classList.remove('hidden');
   }

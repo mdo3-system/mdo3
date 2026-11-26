@@ -123,6 +123,59 @@ window.KakuninParser = (function () {
     return '';
   }
 
+  async function loadTesseractScript() {
+    if (window.Tesseract) return window.Tesseract;
+    await new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('OCRエンジン(Tesseract.js)の読込に失敗しました。'));
+      document.head.appendChild(s);
+    });
+    return window.Tesseract;
+  }
+
+  async function ocrPdfPages(pdfJsDoc, maxPages, onProgress) {
+    const Tesseract = await loadTesseractScript();
+    if (onProgress) onProgress('画像/アウトラインPDFを検出：日本語OCRを初期化中...');
+    const worker = await Tesseract.createWorker('jpn', 1, {
+      logger: (m) => {
+        if (m.status === 'recognizing text' && onProgress) {
+          onProgress(`OCR文字認識中... (${Math.round((m.progress || 0) * 100)}%)`);
+        }
+      },
+    });
+    const ocrPageLines = [];
+    try {
+      for (let p = 1; p <= maxPages; p++) {
+        if (onProgress) onProgress(`OCR文字認識中 (${p}/${maxPages}頁)...`);
+        const page = await pdfJsDoc.getPage(p);
+        const viewport = page.getViewport({ scale: 2.0 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        const { data: ocrRes } = await worker.recognize(canvas);
+        const lines = (ocrRes.lines || [])
+          .map((ln) => ({
+            y: -(ln.bbox ? ln.bbox.y0 : 0),
+            x: ln.bbox ? ln.bbox.x0 : 0,
+            text: (ln.text || '').replace(/\n/g, '').trim(),
+            items: [],
+          }))
+          .filter((ln) => ln.text !== '');
+        ocrPageLines.push(lines);
+      }
+    } finally {
+      await worker.terminate();
+    }
+    return ocrPageLines;
+  }
+
   /**
    * 確認申請書PDFテキスト解析
    */
@@ -135,7 +188,7 @@ window.KakuninParser = (function () {
 
     try {
       const maxPages = Math.min(pdfJsDoc.numPages, 12);
-      const pageLines = [];
+      let pageLines = [];
       let fullText = '';
 
       for (let p = 1; p <= maxPages; p++) {
@@ -143,6 +196,14 @@ window.KakuninParser = (function () {
         const res = await window.PdfBinderEngine.extractPageLines(pdfJsDoc, p);
         pageLines.push(res.lines);
         fullText += '\n' + res.lines.map((l) => l.text).join('\n');
+      }
+
+      // テキスト層が空（スキャンPDF・Microsoft Print to PDF・アウトライン化PDF）の場合はOCRフォールバック
+      const textLen = fullText.replace(/[\s\u3000]/g, '').length;
+      if (textLen < 40) {
+        const ocrMax = Math.min(pdfJsDoc.numPages, 8);
+        pageLines = await ocrPdfPages(pdfJsDoc, ocrMax, onProgress);
+        fullText = pageLines.map((ls) => ls.map((l) => l.text).join('\n')).join('\n');
       }
 
       const allLines = pageLines.flat();
