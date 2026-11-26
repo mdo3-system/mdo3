@@ -1197,23 +1197,38 @@
         const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
         const sizeMb = (res.bytes.byteLength / (1024 * 1024)).toFixed(2);
         const outName = $('outFileName').value.trim() || '構造計算書_完成版.pdf';
+        const downloadName = outName.endsWith('.pdf') ? outName : `${outName}.pdf`;
+
+        if (state.lastDownloadUrl) {
+          URL.revokeObjectURL(state.lastDownloadUrl);
+        }
 
         // ブラウザダウンロード発火
         const blob = new Blob([res.bytes], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
+        state.lastDownloadUrl = url;
+
         const a = document.createElement('a');
         a.href = url;
-        a.download = outName.endsWith('.pdf') ? outName : `${outName}.pdf`;
+        a.download = downloadName;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 15000);
 
         resultCard.classList.remove('hidden');
         resultCard.innerHTML = `
-          <strong>✅ 統合構造計算書PDFの作成・ダウンロードが完了しました！</strong><br>
-          ファイル名：<code>${escapeHtml(a.download)}</code><br>
+          <strong>✅ 統合構造計算書PDFの作成が完了しました！</strong><br>
+          ファイル名：<code>${escapeHtml(downloadName)}</code><br>
           総ページ数：<strong>${res.totalPages} 頁</strong>（本文 ${res.bodyPages} 頁） ／ 出力サイズ：<strong>${sizeMb} MB</strong> ／ 処理時間：${elapsed} 秒
+          <div style="margin-top:12px;">
+            <a href="${url}" download="${escapeHtml(downloadName)}" class="btn btn-primary" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;">
+              <span class="material-symbols-outlined">download</span>
+              <span>PDFを保存（自動ダウンロードされない場合はここをクリック）</span>
+            </a>
+          </div>
+          <div style="margin-top:6px;font-size:12px;color:#94a3b8;">
+            ※ 処理に数秒かかった場合、Chromeで「ダウンロードの権限が必要です」と表示されることがあります。その場合は上のボタンから直接保存できます。
+          </div>
         `;
       } catch (err) {
         console.error(err);

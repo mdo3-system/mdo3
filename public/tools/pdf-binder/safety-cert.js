@@ -313,8 +313,8 @@ window.SafetyCertTool = (function () {
 
       const pdfDoc = await PDFDocument.create();
       pdfDoc.registerFontkit(window.fontkit);
-      const font = await pdfDoc.embedFont(fonts.regular, { subset: true });
-      const fontBold = await pdfDoc.embedFont(fonts.bold, { subset: true });
+      const font = await pdfDoc.embedFont(fonts.regular);
+      const fontBold = await pdfDoc.embedFont(fonts.bold);
 
       const W = 595.28;
       const H = 841.89;

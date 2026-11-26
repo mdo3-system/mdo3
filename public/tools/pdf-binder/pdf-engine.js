@@ -718,9 +718,10 @@ window.PdfBinderEngine = (function () {
     const outDoc = await PDFDocument.create();
     outDoc.registerFontkit(window.fontkit);
 
-    // サブセット埋め込みにより容量肥大化を完全防止
-    const jpRegular = await outDoc.embedFont(fontBuffers.regular, { subset: true });
-    const jpBold = await outDoc.embedFont(fontBuffers.bold, { subset: true });
+    // pdf-lib@1.17.1 + fontkit@1.1.1 の subset:true は日本語グリフ欠落・文字化けを起こすため、
+    // 静的TTFをフル埋め込み（useObjectStreams:true で圧縮）して完全な文字描画を保証する
+    const jpRegular = await outDoc.embedFont(fontBuffers.regular);
+    const jpBold = await outDoc.embedFont(fontBuffers.bold);
     const stdHelvetica = await outDoc.embedFont(StandardFonts.Helvetica);
 
     // 1. 新表紙
