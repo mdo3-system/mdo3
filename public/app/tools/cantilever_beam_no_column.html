@@ -27,12 +27,18 @@
 
     <div class="cbnc-container no-print">
         <!-- ブロック1: 片持ち基礎梁の検定（端部柱無し） -->
-        <div class="cbnc-card">
-            <div class="cbnc-card-header">
-                <div>■ 片持ち基礎梁の検定（バルコニー部等・端部柱無し）</div>
-                <div style="font-size:0.85rem; font-weight:normal; color:#64748b;">
-                    直交梁等の伝達せん断力QLを合算し、片持ち梁として下主筋を検定
+        <div class="cbnc-card" id="card_block1">
+            <div class="cbnc-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div>
+                    <div>■ 片持ち基礎梁の検定（バルコニー部等・端部柱無し）</div>
+                    <div style="font-size:0.85rem; font-weight:normal; color:#64748b;">
+                        直交梁等の伝達せん断力QLを合算し、片持ち梁として下主筋を検定
+                    </div>
                 </div>
+                <label style="display:flex; align-items:center; gap:6px; font-size:0.85rem; font-weight:700; cursor:pointer; color:#334155; background:#f1f5f9; padding:5px 12px; border-radius:6px; border:1px solid #cbd5e1;">
+                    <input type="checkbox" id="chk_skip_block1" style="width:16px; height:16px; cursor:pointer;">
+                    <span>計算書に出力しない</span>
+                </label>
             </div>
 
             <div style="display:flex; gap:16px; align-items:center; margin-bottom:12px; background:#f8fafc; padding:10px 14px; border-radius:6px; border:1px solid #e2e8f0;">
@@ -125,12 +131,18 @@
         </div>
 
         <!-- ブロック2: 片土圧を受ける基礎梁の検定（片持梁モデル） -->
-        <div class="cbnc-card">
-            <div class="cbnc-card-header">
-                <div>■ 片土圧を受ける基礎梁の検定（片持梁モデル）</div>
-                <div style="font-size:0.85rem; font-weight:normal; color:#64748b;">
-                    スラブ接地圧および土圧による曲げモーメントから立上がり・スラブの必要耐力を検定
+        <div class="cbnc-card" id="card_block2">
+            <div class="cbnc-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div>
+                    <div>■ 片土圧を受ける基礎梁の検定（片持梁モデル）</div>
+                    <div style="font-size:0.85rem; font-weight:normal; color:#64748b;">
+                        スラブ接地圧および土圧による曲げモーメントから立上がり・スラブの必要耐力を検定
+                    </div>
                 </div>
+                <label style="display:flex; align-items:center; gap:6px; font-size:0.85rem; font-weight:700; cursor:pointer; color:#334155; background:#f1f5f9; padding:5px 12px; border-radius:6px; border:1px solid #cbd5e1;">
+                    <input type="checkbox" id="chk_skip_block2" style="width:16px; height:16px; cursor:pointer;">
+                    <span>計算書に出力しない</span>
+                </label>
             </div>
 
             <div style="display:flex; gap:16px; align-items:center; margin-bottom:12px; background:#f8fafc; padding:10px 14px; border-radius:6px; border:1px solid #e2e8f0;">
@@ -237,6 +249,7 @@
     <!-- 印刷用帳票エリア -->
     <div id="print_area">
         <!-- 印刷: ブロック1 -->
+        <div id="print_block1">
         <div class="print-sec-title">1. 片持ち基礎梁の検定（端部柱無し）: <span id="p_beam_name">X1 通り Y8 - Y9</span></div>
         <div style="display:flex; gap:20px; align-items:flex-start;">
             <div style="flex:1;">
@@ -294,9 +307,11 @@
                 </table>
             </div>
         </div>
+        </div><!-- /#print_block1 -->
 
         <!-- 印刷: ブロック2 -->
-        <div class="print-sec-title">2. 片土圧を受ける基礎梁の検定（片持梁モデル）: <span id="p_ep_name">X13 通り Y1 - Y6</span></div>
+        <div id="print_block2">
+        <div class="print-sec-title" id="print_sec_title_2">2. 片土圧を受ける基礎梁の検定（片持梁モデル）: <span id="p_ep_name">X13 通り Y1 - Y6</span></div>
         <div style="display:flex; justify-content:space-between; font-size:8pt; margin-bottom:6px;">
             <div>スラブ接地圧: <span id="p_q_slab">-</span> kN/m² ｜ 土圧係数: <span id="p_ka">-</span> ｜ 根入れ深さ: <span id="p_h">-</span> m ｜ 土の比重: <span id="p_gamma">-</span> kN/m³</div>
             <div style="font-weight:bold;">P1: <span id="p_P1">-</span> kN/m² ｜ P2: <span id="p_P2">-</span> kN/m²</div>
@@ -350,10 +365,11 @@
             ・建築基準法施行令第38条および日本建築学会「建築基礎構造設計指針」に準拠。<br>
             ・片土圧算定式: M = 1/2・Ka・q・h² + 2/3・Ka・γs・h²（常時・長期応力検討）。
         </div>
+        </div><!-- /#print_block2 -->
     </div>
 </div>
 
 <script src="../js/common.js?v=20261006_v11"></script>
-<script src="../js/cantilever_beam_no_column.js?v=20261006_v11"></script>
+<script src="../js/cantilever_beam_no_column.js?v=20261126_v12"></script>
 </body>
 </html>

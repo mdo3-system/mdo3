@@ -279,15 +279,42 @@ function syncPrintView() {
     if (document.getElementById('p_slab_rebar')) document.getElementById('p_slab_rebar').innerText = document.getElementById('slab_rebar')?.value || '';
     if (document.getElementById('p_slab_area')) document.getElementById('p_slab_area').innerText = document.getElementById('slab_area')?.innerText || '';
     if (document.getElementById('p_slab_ratio')) document.getElementById('p_slab_ratio').innerText = document.getElementById('slab_ratio')?.innerText || '';
+
+    // 出力しないチェックの反映
+    const skip1 = document.getElementById('chk_skip_block1')?.checked === true;
+    const skip2 = document.getElementById('chk_skip_block2')?.checked === true;
+    const pb1 = document.getElementById('print_block1');
+    const pb2 = document.getElementById('print_block2');
+    const card1 = document.getElementById('card_block1');
+    const card2 = document.getElementById('card_block2');
+    const title2 = document.getElementById('print_sec_title_2');
+    if (pb1) pb1.style.display = skip1 ? 'none' : '';
+    if (pb2) pb2.style.display = skip2 ? 'none' : '';
+    if (card1) card1.style.opacity = skip1 ? '0.55' : '1';
+    if (card2) card2.style.opacity = skip2 ? '0.55' : '1';
+    if (title2) title2.style.marginTop = skip1 ? '0' : '';
 }
 
 function printReport() {
+    const skip1 = document.getElementById('chk_skip_block1')?.checked === true;
+    const skip2 = document.getElementById('chk_skip_block2')?.checked === true;
+    if (skip1 && skip2) {
+        alert('「1. 片持ち基礎梁」「2. 片土圧を受ける基礎梁」の両方が「計算書に出力しない」になっています。\n少なくとも一方のチェックを外してから出力してください。');
+        return;
+    }
     syncPrintView();
     window.print();
 }
 window.printReport = printReport;
 window.executeToolPrint = printReport;
 window.addEventListener('beforeprint', syncPrintView);
+document.addEventListener('DOMContentLoaded', () => {
+    ['chk_skip_block1', 'chk_skip_block2'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', syncPrintView);
+    });
+    syncPrintView();
+});
 
 window.restoreToolData = function(payload) {
     if (!payload || typeof payload !== 'object') return false;
