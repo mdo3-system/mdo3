@@ -197,9 +197,17 @@ export class FoundationCadUI {
       foundationState.updateCurrentBeamParam('glToSlab', num);
     });
 
+    onInput('stemW', (val) => {
+      const num = parseInt(val, 10);
+      if (!isNaN(num) && num >= 60 && num <= 800) {
+        this.onDimensionChange('stemW', num);
+      }
+    });
     onChange('stemW', (val) => {
       const num = parseInt(val, 10);
-      this.onDimensionChange('stemW', num);
+      if (!isNaN(num) && num >= 60 && num <= 800) {
+        this.onDimensionChange('stemW', num);
+      }
     });
 
     onInput('slabT', (val) => {
