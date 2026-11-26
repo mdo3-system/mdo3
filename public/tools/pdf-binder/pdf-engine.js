@@ -641,6 +641,70 @@ window.PdfBinderEngine = (function () {
   }
 
   /**
+   * 添付PDF等を安全に読込・ページ複製するヘルパー
+   * - 通常は pdf-lib の無劣化 copyPages を使用
+   * - 暗号化PDF（閲覧可・編集制限等）やカタログ不整合等で pdf-lib が読めない場合は
+   *   PDF.js で高解像度レンダリングしてページ化するフォールバックを自動実行
+   */
+  async function appendPdfPagesSafely(outDoc, bytes, pageRange, title, stampFn, onStatus) {
+    const { PDFDocument } = window.PDFLib;
+    try {
+      const srcDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      if (!srcDoc.isEncrypted) {
+        const pageCount = srcDoc.getPageCount();
+        if (pageCount > 0) {
+          const indices = parsePageRange(pageRange, pageCount).map((p) => p - 1);
+          const copied = await outDoc.copyPages(srcDoc, indices);
+          for (const cp of copied) {
+            outDoc.addPage(cp);
+            if (stampFn) stampFn(cp);
+          }
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn(`pdf-lib copyPages failed for "${title}", falling back to PDF.js render:`, err);
+    }
+
+    // フォールバック: PDF.js でデコードして画像ページとして埋め込む
+    const pdfJsDoc = await openPdfJs(bytes);
+    try {
+      const pageNums = parsePageRange(pageRange, pdfJsDoc.numPages);
+      for (let i = 0; i < pageNums.length; i++) {
+        const pNum = pageNums[i];
+        if (onStatus) onStatus(`${title} (${i + 1}/${pageNums.length}頁 保護解除変換中...)`);
+        const page = await pdfJsDoc.getPage(pNum);
+        const baseVp = page.getViewport({ scale: 1.0 });
+        const renderScale = 2.0;
+        const renderVp = page.getViewport({ scale: renderScale });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(renderVp.width));
+        canvas.height = Math.max(1, Math.floor(renderVp.height));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        await page.render({ canvasContext: ctx, viewport: renderVp }).promise;
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+        const imgBytes = await fetch(dataUrl).then((r) => r.arrayBuffer());
+        const jpgImg = await outDoc.embedJpg(imgBytes);
+
+        const outPage = outDoc.addPage([baseVp.width, baseVp.height]);
+        outPage.drawImage(jpgImg, {
+          x: 0,
+          y: 0,
+          width: baseVp.width,
+          height: baseVp.height,
+        });
+        if (stampFn) stampFn(outPage);
+      }
+    } finally {
+      await pdfJsDoc.destroy();
+    }
+  }
+
+  /**
    * 統合構造計算書PDFを生成するメイン処理
    */
   async function buildIntegratedPdf(config, onProgress) {
@@ -721,28 +785,32 @@ window.PdfBinderEngine = (function () {
     const evalFiles = config.evalFiles || [];
     for (let i = 0; i < evalFiles.length; i++) {
       const f = evalFiles[i];
-      progress(18 + Math.round((i / Math.max(evalFiles.length, 1)) * 4), `性能評価書を結合中: ${f.title}`);
-      const srcDoc = await PDFDocument.load(f.bytes, { ignoreEncryption: true });
-      const indices = parsePageRange(f.pageRange, srcDoc.getPageCount()).map((p) => p - 1);
-      const copied = await outDoc.copyPages(srcDoc, indices);
-      for (const cp of copied) {
-        outDoc.addPage(cp);
-        stampPageNumber(cp, logicalPageNo++);
-      }
+      const basePct = 18 + Math.round((i / Math.max(evalFiles.length, 1)) * 4);
+      progress(basePct, `性能評価書を結合中: ${f.title}`);
+      await appendPdfPagesSafely(
+        outDoc,
+        f.bytes,
+        f.pageRange,
+        f.title,
+        (cp) => stampPageNumber(cp, logicalPageNo++),
+        (msg) => progress(basePct, msg)
+      );
     }
 
     // 3. グループA（構造計算資料）を結合
     const preFiles = config.preFiles || [];
     for (let i = 0; i < preFiles.length; i++) {
       const f = preFiles[i];
-      progress(22 + Math.round((i / Math.max(preFiles.length, 1)) * 12), `構造計算資料を結合中: ${f.title}`);
-      const srcDoc = await PDFDocument.load(f.bytes, { ignoreEncryption: true });
-      const indices = parsePageRange(f.pageRange, srcDoc.getPageCount()).map((p) => p - 1);
-      const copied = await outDoc.copyPages(srcDoc, indices);
-      for (const cp of copied) {
-        outDoc.addPage(cp);
-        stampPageNumber(cp, logicalPageNo++);
-      }
+      const basePct = 22 + Math.round((i / Math.max(preFiles.length, 1)) * 12);
+      progress(basePct, `構造計算資料を結合中: ${f.title}`);
+      await appendPdfPagesSafely(
+        outDoc,
+        f.bytes,
+        f.pageRange,
+        f.title,
+        (cp) => stampPageNumber(cp, logicalPageNo++),
+        (msg) => progress(basePct, msg)
+      );
     }
 
     // 4. グループB（ARCHITREND ZERO 構造計算書本体 ＋ A3自動差替 ＋ NG対応赤字追記）
@@ -838,14 +906,16 @@ window.PdfBinderEngine = (function () {
     }
     for (let i = 0; i < postFiles.length; i++) {
       const f = postFiles[i];
-      progress(81 + Math.round((i / Math.max(postFiles.length, 1)) * 7), `別紙計算書を結合中: ${f.title}`);
-      const srcDoc = await PDFDocument.load(f.bytes, { ignoreEncryption: true });
-      const indices = parsePageRange(f.pageRange, srcDoc.getPageCount()).map((p) => p - 1);
-      const copied = await outDoc.copyPages(srcDoc, indices);
-      for (const cp of copied) {
-        outDoc.addPage(cp);
-        stampPageNumber(cp, logicalPageNo++);
-      }
+      const basePct = 81 + Math.round((i / Math.max(postFiles.length, 1)) * 7);
+      progress(basePct, `別紙計算書を結合中: ${f.title}`);
+      await appendPdfPagesSafely(
+        outDoc,
+        f.bytes,
+        f.pageRange,
+        f.title,
+        (cp) => stampPageNumber(cp, logicalPageNo++),
+        (msg) => progress(basePct, msg)
+      );
     }
 
     // 6. グループD（地盤関係資料：ファイルがある場合のみ結合）
@@ -863,14 +933,16 @@ window.PdfBinderEngine = (function () {
       }
       for (let i = 0; i < groundFiles.length; i++) {
         const f = groundFiles[i];
-        progress(90 + Math.round((i / Math.max(groundFiles.length, 1)) * 5), `地盤関係資料を結合中: ${f.title}`);
-        const srcDoc = await PDFDocument.load(f.bytes, { ignoreEncryption: true });
-        const indices = parsePageRange(f.pageRange, srcDoc.getPageCount()).map((p) => p - 1);
-        const copied = await outDoc.copyPages(srcDoc, indices);
-        for (const cp of copied) {
-          outDoc.addPage(cp);
-          stampPageNumber(cp, logicalPageNo++);
-        }
+        const basePct = 90 + Math.round((i / Math.max(groundFiles.length, 1)) * 5);
+        progress(basePct, `地盤関係資料を結合中: ${f.title}`);
+        await appendPdfPagesSafely(
+          outDoc,
+          f.bytes,
+          f.pageRange,
+          f.title,
+          (cp) => stampPageNumber(cp, logicalPageNo++),
+          (msg) => progress(basePct, msg)
+        );
       }
     }
 

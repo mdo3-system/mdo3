@@ -167,7 +167,12 @@ window.SekoReportTool = {
     applySharedData(data) {
         if (!data || !window.StorageService) return;
         const current = window.StorageService.getFormData() || { ...window.PDF_EXTRACTED_DATA };
-        const splitTel = window.KakuninParser ? window.KakuninParser.splitTel : (() => ['', '', '']);
+        const splitTel = (window.KakuninParser && typeof window.KakuninParser.splitTel === 'function')
+            ? window.KakuninParser.splitTel
+            : ((s) => {
+                const m = String(s || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).match(/(\d{2,5})\D+(\d{1,4})\D+(\d{3,4})/);
+                return m ? [m[1], m[2], m[3]] : ['', '', ''];
+            });
 
         const setIf = (k, v) => {
             if (v !== undefined && v !== null && String(v).trim() !== '') {
@@ -238,6 +243,16 @@ window.SekoReportTool = {
             setIf('p1_seiko_tel1', t1);
             setIf('p1_seiko_tel2', t2);
             setIf('p1_seiko_tel3', t3);
+        }
+
+        // 代理者
+        setIf('p1_agent_name', data.agentName);
+        setIf('p1_agent_office', data.agentOffice);
+        if (data.agentTel) {
+            const [t1, t2, t3] = splitTel(data.agentTel);
+            setIf('p1_agent_tel1', t1);
+            setIf('p1_agent_tel2', t2);
+            setIf('p1_agent_tel3', t3);
         }
 
         // 確認済証情報
