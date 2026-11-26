@@ -9,6 +9,8 @@ window.SafetyCertTool = (function () {
   'use strict';
 
   const PROFILE_KEY = 'mdo3_safety_cert_profile_v1';
+  const DRAFT_KEY = 'mdo3_safety_cert_draft_v1';
+  let isInitializing = false;
   const $ = (id) => document.getElementById(id);
 
   function getDefaultCertDate() {
@@ -24,6 +26,7 @@ window.SafetyCertTool = (function () {
 
   function init() {
     if (!$('scFormRoot')) return;
+    isInitializing = true;
 
     const defDate = getDefaultCertDate();
     if ($('scDateEra') && !$('scDateEra').value) $('scDateEra').value = defDate.era;
@@ -32,7 +35,9 @@ window.SafetyCertTool = (function () {
     if ($('scDateDay') && !$('scDateDay').value) $('scDateDay').value = defDate.day;
 
     loadProfile();
+    loadDraft();
     bindEvents();
+    isInitializing = false;
     updatePreview();
   }
 
@@ -243,8 +248,78 @@ window.SafetyCertTool = (function () {
     updatePreview();
   }
 
+  function saveDraft() {
+    if (isInitializing) return;
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(collectState()));
+    } catch { }
+  }
+
+  function loadDraft() {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return;
+      const map = [
+        ['scDateEra', d.dateEra],
+        ['scDateYear', d.dateYear],
+        ['scDateMonth', d.dateMonth],
+        ['scDateDay', d.dateDay],
+        ['scArchClass', d.archClass],
+        ['scArchPref', d.archPref],
+        ['scArchNum', d.archNum],
+        ['scArchAddr', d.archAddr],
+        ['scArchName', d.archName],
+        ['scOfficeClass', d.officeClass],
+        ['scOfficePref', d.officePref],
+        ['scOfficeNum', d.officeNum],
+        ['scOfficeName', d.officeName],
+        ['scOfficeAddr', d.officeAddr],
+        ['scOfficeTel', d.officeTel],
+        ['scOwnerName', d.ownerName],
+        ['scAddress', d.address],
+        ['scNameAndUsage', d.nameAndUsage],
+        ['scBuildArea', d.buildArea],
+        ['scTotalArea', d.totalArea],
+        ['scMaxHeight', d.maxHeight],
+        ['scEavesHeight', d.eavesHeight],
+        ['scFloorsAbove', d.floorsAbove],
+        ['scFloorsBelow', d.floorsBelow],
+        ['scStructureMain', d.structureMain],
+        ['scStructureSub', d.structureSub],
+        ['scCalcTypeOther', d.calcTypeOther],
+        ['scProgName', d.progName],
+        ['scProgCertNo', d.progCertNo],
+        ['scRemarks', d.remarks],
+      ];
+      for (const [id, v] of map) {
+        if ($(id) && v !== undefined && v !== null) $(id).value = v;
+      }
+      const radios = [
+        ['scBuildingClass', d.buildingClass],
+        ['scCalcType', d.calcType],
+        ['scCalcMethod', d.calcMethod],
+        ['scProgCert', d.progCert],
+      ];
+      for (const [name, val] of radios) {
+        if (val) {
+          const r = document.querySelector(`input[name="${name}"][value="${val}"]`);
+          if (r) r.checked = true;
+        }
+      }
+    } catch { }
+  }
+
+  function clearDraft() {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch { }
+  }
+
   function updatePreview() {
     const s = collectState();
+    saveDraft();
     const setText = (id, val) => { const el = $(id); if (el) el.textContent = val; };
 
     setText('pvScDate', `${s.dateEra} ${s.dateYear || '  '} 年 ${s.dateMonth || '  '} 月 ${s.dateDay || '  '} 日`);
@@ -322,9 +397,25 @@ window.SafetyCertTool = (function () {
       const black = rgb(0, 0, 0);
       const s = collectState();
 
+      const normTxt = (t) =>
+        window.PdfBinderEngine && typeof window.PdfBinderEngine.normalizePdfText === 'function'
+          ? window.PdfBinderEngine.normalizePdfText(t)
+          : String(t == null ? '' : t)
+              .replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uF900-\uFAFF]/g, (ch) => ch.normalize('NFKC'))
+              .replace(/\u33A1/g, 'm\u00B2')
+              .replace(/\u33A5/g, 'm\u00B3')
+              .replace(/\u339C/g, 'mm')
+              .replace(/\u339D/g, 'cm')
+              .replace(/\u339E/g, 'km')
+              .replace(/\u338F/g, 'kg')
+              .replace(/\u3231/g, '(株)')
+              .replace(/\u3232/g, '(有)')
+              .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
+
       const drawTxt = (text, x, y, size = 9.5, useBold = false) => {
-        if (!text) return;
-        page.drawText(String(text), { x, y, size, font: useBold ? fontBold : font, color: black });
+        const clean = normTxt(text);
+        if (!clean) return;
+        page.drawText(clean, { x, y, size, font: useBold ? fontBold : font, color: black });
       };
 
       const drawCircleNum = (numStr, x, y, size = 9.5, isCircled = false) => {
@@ -485,7 +576,7 @@ window.SafetyCertTool = (function () {
         }
       });
 
-      const pdfBytes = await pdfDoc.save();
+      const pdfBytes = await pdfDoc.save({ useObjectStreams: true });
       const blob = new Blob([pdfBytes], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -512,5 +603,6 @@ window.SafetyCertTool = (function () {
     init,
     applySharedData,
     updatePreview,
+    clearDraft,
   };
 })();

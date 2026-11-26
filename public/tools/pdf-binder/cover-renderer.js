@@ -5,10 +5,38 @@
 window.CoverRenderer = (function () {
   'use strict';
 
+  function norm(str) {
+    if (window.PdfBinderEngine && typeof window.PdfBinderEngine.normalizePdfText === 'function') {
+      return window.PdfBinderEngine.normalizePdfText(str);
+    }
+    if (str == null) return '';
+    return String(str)
+      .replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uF900-\uFAFF]/g, (ch) => ch.normalize('NFKC'))
+      .replace(/\u33A1/g, 'm\u00B2')
+      .replace(/\u33A5/g, 'm\u00B3')
+      .replace(/\u339C/g, 'mm')
+      .replace(/\u339D/g, 'cm')
+      .replace(/\u339E/g, 'km')
+      .replace(/\u338F/g, 'kg')
+      .replace(/\u3231/g, '(株)')
+      .replace(/\u3232/g, '(有)')
+      .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
+  }
+
+  function sanitizeData(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    for (const [k, v] of Object.entries(raw)) {
+      out[k] = typeof v === 'string' ? norm(v) : v;
+    }
+    return out;
+  }
+
   function drawCenteredText(page, text, y, size, font, color, pageWidth) {
-    if (!text) return;
-    const width = font.widthOfTextAtSize(text, size);
-    page.drawText(text, {
+    const clean = norm(text);
+    if (!clean) return;
+    const width = font.widthOfTextAtSize(clean, size);
+    page.drawText(clean, {
       x: (pageWidth - width) / 2,
       y,
       size,
@@ -31,7 +59,8 @@ window.CoverRenderer = (function () {
    * - ヘッダー左文言・英字タイトル・基礎形式行を削除したスッキリ仕様
    * - 使用プログラムは混構造等に対応した2段構成
    */
-  async function renderCoverPage(pdfDoc, data, fontRegular, fontBold) {
+  async function renderCoverPage(pdfDoc, rawData, fontRegular, fontBold) {
+    const data = sanitizeData(rawData);
     const { rgb } = window.PDFLib;
     const W = 595.28;
     const H = 841.89;
@@ -213,7 +242,8 @@ window.CoverRenderer = (function () {
   /**
    * セクション中表紙（扉ページ）を A4縦 で描画する汎用関数
    */
-  async function renderDividerPage(pdfDoc, data, fontRegular, fontBold, dividerTitle) {
+  async function renderDividerPage(pdfDoc, rawData, fontRegular, fontBold, dividerTitle) {
+    const data = sanitizeData(rawData);
     const { rgb } = window.PDFLib;
     const W = 595.28;
     const H = 841.89;

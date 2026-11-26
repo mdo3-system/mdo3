@@ -6,6 +6,12 @@
   'use strict';
 
   const OFFICE_PROFILE_KEY = 'mdo3_pdf_binder_office_profile_v1';
+  const DRAFT_KEY = 'mdo3_pdf_binder_draft_v1';
+  const IDB_NAME = 'mdo3_pdf_binder_db_v1';
+  const IDB_STORE = 'session';
+  let isRestoring = false;
+  let draftSaveTimer = null;
+  let filesSaveTimer = null;
 
   const state = {
     currentStep: 1,
@@ -52,8 +58,15 @@
       }
     }
 
-    $('btnResetAll').addEventListener('click', () => {
+    // 前回の作業内容（設定・入力値・読込済PDF）を自動復元（Ctrl+F5再読込でも消えない）
+    restoreSession();
+
+    window.addEventListener('pagehide', flushDraftSave);
+    window.addEventListener('beforeunload', flushDraftSave);
+
+    $('btnResetAll').addEventListener('click', async () => {
       if (confirm('読み込み済みのPDFと設定をすべてリセットしますか？')) {
+        await clearAllSavedSession();
         location.reload();
       }
     });
@@ -83,6 +96,7 @@
     if (stepNum === 3) renderNgList();
     if (stepNum === 4) updateCoverPreview();
     if (stepNum === 5) renderFinalSummary();
+    scheduleSaveDraft();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -199,6 +213,8 @@
       if (state.a3File) {
         await runA3Matching();
       }
+      scheduleSaveDraft();
+      scheduleSaveFiles();
     } catch (err) {
       console.error(err);
       statusEl.innerHTML = `❌ 解析エラー: ${escapeHtml(err.message)}`;
@@ -224,6 +240,7 @@
           await jsDoc.destroy();
         }
       }
+      scheduleSaveFiles();
     } catch (err) {
       console.error(err);
       statusEl.innerHTML = `❌ 読込エラー: ${escapeHtml(err.message)}`;
@@ -315,6 +332,7 @@
       });
     }
     renderStep2Lists();
+    scheduleSaveFiles();
   }
 
   async function handleOthersUpload(files) {
@@ -368,6 +386,8 @@
 
     const totalCount = state.evalFiles.length + state.preFiles.length + state.postFiles.length + state.groundFiles.length;
     statusEl.innerHTML = `✅ 合計 <strong>${totalCount} ファイル</strong> 読込済（${state.evalFiles.length > 0 ? `性能評価書: ${state.evalFiles.length}件 ／ ` : ''}構造計算資料: ${state.preFiles.length}件 ／ 別紙計算書: ${state.postFiles.length}件 ／ 地盤関係資料: ${state.groundFiles.length}件）`;
+    scheduleSaveDraft();
+    scheduleSaveFiles();
   }
 
   function normalizeDuplicateBesshiCovers() {
@@ -410,7 +430,16 @@
     if (chk) {
       chk.addEventListener('change', () => {
         state.besshiDividerManual = true;
+        scheduleSaveDraft();
       });
+    }
+    const chkGround = $('chkInsertGroundDivider');
+    if (chkGround) {
+      chkGround.addEventListener('change', scheduleSaveDraft);
+    }
+    const chkA3 = $('chkEnableA3Replace');
+    if (chkA3) {
+      chkA3.addEventListener('change', scheduleSaveDraft);
     }
     const qTitle = $('step2QuickTitle');
     const qRange = $('step2QuickRange');
@@ -421,6 +450,7 @@
         found.title = qTitle.value;
         const rowInp = document.querySelector(`.inp-title[data-id="${found.id}"]`);
         if (rowInp && rowInp.value !== qTitle.value) rowInp.value = qTitle.value;
+        scheduleSaveFiles();
       });
     }
     if (qRange) {
@@ -429,6 +459,7 @@
         if (!found) return;
         found.pageRange = qRange.value.trim();
         renderStep2Lists();
+        scheduleSaveFiles();
       });
     }
   }
@@ -574,6 +605,7 @@
           if (state.selectedStep2FileId === target.id) {
             $('step2QuickTitle').value = inp.value;
           }
+          scheduleSaveFiles();
         }
       });
     });
@@ -583,6 +615,7 @@
         if (target) {
           target.pageRange = inp.value.trim();
           renderStep2Lists();
+          scheduleSaveFiles();
         }
       });
     });
@@ -595,17 +628,20 @@
         if (idx > 0) {
           [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
           renderStep2Lists();
+          scheduleSaveFiles();
         }
       });
       row.querySelector('.btn-move-down').addEventListener('click', () => {
         if (idx < list.length - 1) {
           [list[idx + 1], list[idx]] = [list[idx], list[idx + 1]];
           renderStep2Lists();
+          scheduleSaveFiles();
         }
       });
       row.querySelector('.btn-del').addEventListener('click', () => {
         list.splice(idx, 1);
         renderStep2Lists();
+        scheduleSaveFiles();
       });
 
       // Drag & Drop 並べ替え
@@ -655,6 +691,7 @@
     const [moved] = srcList.splice(srcIdx, 1);
     dstList.splice(Math.min(insertIdx, dstList.length), 0, moved);
     renderStep2Lists();
+    scheduleSaveFiles();
   }
 
   // =========================================================
@@ -679,6 +716,7 @@
         target.note = chip.dataset.preset;
         renderNgList();
         renderNgOverlayMarkers();
+        scheduleSaveDraft();
       });
     });
 
@@ -712,6 +750,7 @@
       updateNgBadge();
       renderNgList();
       renderPdfPreviewPage(pNum);
+      scheduleSaveDraft();
     });
 
     // ズーム制御
@@ -742,6 +781,7 @@
       target.y = Math.round(height - clickY / scale);
       renderNgList();
       renderNgOverlayMarkers();
+      scheduleSaveDraft();
     });
   }
 
@@ -798,10 +838,12 @@
       el.querySelector('.ng-chk').addEventListener('change', (e) => {
         item.enabled = e.target.checked;
         renderNgOverlayMarkers();
+        scheduleSaveDraft();
       });
       el.querySelector('.ng-note-inp').addEventListener('input', (e) => {
         item.note = e.target.value;
         renderNgOverlayMarkers();
+        scheduleSaveDraft();
       });
       el.querySelector('.btn-pos-top').addEventListener('click', () => {
         const ph = item.pageHeight || (state.previewPageInfo ? state.previewPageInfo.height : 842);
@@ -810,6 +852,7 @@
         state.selectedNgId = item.id;
         renderNgList();
         renderPdfPreviewPage(item.a4Page);
+        scheduleSaveDraft();
       });
       el.querySelector('.btn-pos-bottom').addEventListener('click', () => {
         item.x = 48;
@@ -817,6 +860,7 @@
         state.selectedNgId = item.id;
         renderNgList();
         renderPdfPreviewPage(item.a4Page);
+        scheduleSaveDraft();
       });
       el.querySelector('.btn-pos-ngright').addEventListener('click', () => {
         if (typeof item.ngOriginX === 'number' && typeof item.ngOriginY === 'number') {
@@ -826,16 +870,19 @@
         state.selectedNgId = item.id;
         renderNgList();
         renderPdfPreviewPage(item.a4Page);
+        scheduleSaveDraft();
       });
       el.querySelector('.btn-sz-down').addEventListener('click', () => {
         item.fontSize = Math.max(6.5, +(item.fontSize - 0.5).toFixed(1));
         renderNgList();
         renderNgOverlayMarkers();
+        scheduleSaveDraft();
       });
       el.querySelector('.btn-sz-up').addEventListener('click', () => {
         item.fontSize = Math.min(16, +(item.fontSize + 0.5).toFixed(1));
         renderNgList();
         renderNgOverlayMarkers();
+        scheduleSaveDraft();
       });
       el.querySelector('.ng-del').addEventListener('click', () => {
         state.ngEntries = state.ngEntries.filter((x) => x.id !== item.id);
@@ -843,6 +890,7 @@
         updateNgBadge();
         renderNgList();
         renderNgOverlayMarkers();
+        scheduleSaveDraft();
       });
     });
   }
@@ -923,6 +971,7 @@
           window.removeEventListener('mousemove', onMouseMove);
           window.removeEventListener('mouseup', onMouseUp);
           renderNgList();
+          scheduleSaveDraft();
         };
         window.addEventListener('mousemove', onMouseMove);
         window.addEventListener('mouseup', onMouseUp);
@@ -954,7 +1003,14 @@
 
   function bindCoverLivePreview() {
     coverFieldMap.forEach(([inpId]) => {
-      $(inpId).addEventListener('input', updateCoverPreview);
+      $(inpId).addEventListener('input', () => {
+        updateCoverPreview();
+        scheduleSaveDraft();
+      });
+      $(inpId).addEventListener('change', () => {
+        updateCoverPreview();
+        scheduleSaveDraft();
+      });
     });
     $('btnSaveOfficeProfile').addEventListener('click', () => {
       const profile = {
@@ -1145,9 +1201,13 @@
   function bindBuildControls() {
     $('outFileName').addEventListener('input', () => {
       state.outFileNameEdited = true;
+      scheduleSaveDraft();
     });
     ['chkAddCover', 'chkAddToc', 'chkAddPageNum', 'chkApplyNgAnnots'].forEach((id) => {
-      $(id).addEventListener('change', renderFinalSummary);
+      $(id).addEventListener('change', () => {
+        renderFinalSummary();
+        scheduleSaveDraft();
+      });
     });
 
     $('btnBuildPdf').addEventListener('click', async () => {
@@ -1388,6 +1448,328 @@
     }
     if (btnReapply) btnReapply.classList.remove('hidden');
     if (btnClear) btnClear.classList.remove('hidden');
+  }
+
+  // =========================================================
+  // 7. 自動保存・復元（Ctrl+F5 / リロード時も設定・PDFを保持）
+  // =========================================================
+  function openSessionDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      const req = window.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = (ev) => {
+        const db = ev.target.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function scheduleSaveDraft() {
+    if (isRestoring) return;
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveDraftNow, 180);
+  }
+
+  function flushDraftSave() {
+    if (isRestoring) return;
+    clearTimeout(draftSaveTimer);
+    saveDraftNow();
+  }
+
+  function saveDraftNow() {
+    if (isRestoring) return;
+    try {
+      const payload = {
+        currentStep: state.currentStep,
+        coverData: getCoverData(),
+        a4CoverData: state.a4CoverData || null,
+        ngEntries: state.ngEntries || [],
+        outFileName: $('outFileName') ? $('outFileName').value : '',
+        outFileNameEdited: Boolean(state.outFileNameEdited),
+        besshiDividerManual: Boolean(state.besshiDividerManual),
+        options: {
+          enableA3Replace: $('chkEnableA3Replace') ? $('chkEnableA3Replace').checked : true,
+          insertBesshiDivider: $('chkInsertBesshiDivider') ? $('chkInsertBesshiDivider').checked : false,
+          insertGroundDivider: $('chkInsertGroundDivider') ? $('chkInsertGroundDivider').checked : true,
+          addCover: $('chkAddCover') ? $('chkAddCover').checked : true,
+          addToc: $('chkAddToc') ? $('chkAddToc').checked : true,
+          addPageNum: $('chkAddPageNum') ? $('chkAddPageNum').checked : true,
+          applyNgAnnots: $('chkApplyNgAnnots') ? $('chkApplyNgAnnots').checked : true,
+        },
+        savedAt: Date.now(),
+      };
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+    } catch (err) {
+      console.warn('Draft save skipped:', err);
+    }
+  }
+
+  function scheduleSaveFiles() {
+    if (isRestoring) return;
+    clearTimeout(filesSaveTimer);
+    filesSaveTimer = setTimeout(() => {
+      saveFilesToDb().catch((err) => console.warn('IndexedDB save skipped:', err));
+    }, 250);
+  }
+
+  async function saveFilesToDb() {
+    if (isRestoring) return;
+    const db = await openSessionDb();
+    try {
+      const stripAtt = (list) =>
+        (list || []).map((f) => ({
+          id: f.id,
+          fileName: f.fileName,
+          title: f.title,
+          bytes: f.bytes,
+          totalPages: f.totalPages,
+          pageRange: f.pageRange,
+          noteHint: f.noteHint,
+          priorityHead: Boolean(f.priorityHead),
+          hasBesshiCover: Boolean(f.hasBesshiCover),
+        }));
+
+      const data = {
+        a4File: state.a4File
+          ? {
+              name: state.a4File.name,
+              bytes: state.a4File.bytes,
+              totalPages: state.a4File.totalPages,
+              chapterMapEntries: state.a4File.chapterMap ? Array.from(state.a4File.chapterMap.entries()) : [],
+            }
+          : null,
+        a3File: state.a3File
+          ? {
+              name: state.a3File.name,
+              bytes: state.a3File.bytes,
+              totalPages: state.a3File.totalPages,
+              matches: state.a3File.matches || [],
+            }
+          : null,
+        evalFiles: stripAtt(state.evalFiles),
+        preFiles: stripAtt(state.preFiles),
+        postFiles: stripAtt(state.postFiles),
+        groundFiles: stripAtt(state.groundFiles),
+        fileSeq: state.fileSeq,
+        savedAt: Date.now(),
+      };
+
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(data, 'current');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function loadFilesFromDb() {
+    const db = await openSessionDb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get('current');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function clearAllSavedSession() {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch { }
+    if (window.SafetyCertTool && typeof window.SafetyCertTool.clearDraft === 'function') {
+      window.SafetyCertTool.clearDraft();
+    }
+    try {
+      const db = await openSessionDb();
+      await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete('current');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+      db.close();
+    } catch { }
+  }
+
+  async function restoreSession() {
+    isRestoring = true;
+    let restoredSomething = false;
+    let savedStep = 1;
+
+    try {
+      // 1. localStorage からフォーム入力・オプション・NG追記を復元
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const d = safeJsonParse(raw);
+        if (d && typeof d === 'object') {
+          restoredSomething = true;
+          if (d.coverData) {
+            const cd = d.coverData;
+            const setVal = (id, v) => {
+              if ($(id) && v !== undefined && v !== null && v !== '') $(id).value = v;
+            };
+            setVal('covSubtitle', cd.subtitle);
+            setVal('covProjectName', cd.projectName);
+            setVal('covAddress', cd.address);
+            setVal('covUsage', cd.usage);
+            setVal('covStructure', cd.structure);
+            setVal('covArea', cd.area);
+            setVal('covDate', cd.date);
+            setVal('covOfficeReg', cd.officeReg);
+            setVal('covOfficeName', cd.officeName);
+            setVal('covDesignerReg', cd.designerReg);
+            setVal('covDesignerName', cd.designerName);
+            setVal('covProgram1', cd.program1);
+            setVal('covProgram2', cd.program2);
+            setVal('covDocNo', cd.docNo);
+          }
+          if (d.a4CoverData) state.a4CoverData = d.a4CoverData;
+          if (Array.isArray(d.ngEntries)) state.ngEntries = d.ngEntries;
+          state.besshiDividerManual = Boolean(d.besshiDividerManual);
+          state.outFileNameEdited = Boolean(d.outFileNameEdited);
+          if (d.outFileName && $('outFileName')) $('outFileName').value = d.outFileName;
+
+          if (d.options) {
+            const setChk = (id, v) => {
+              if ($(id) && typeof v === 'boolean') $(id).checked = v;
+            };
+            setChk('chkEnableA3Replace', d.options.enableA3Replace);
+            setChk('chkInsertBesshiDivider', d.options.insertBesshiDivider);
+            setChk('chkInsertGroundDivider', d.options.insertGroundDivider);
+            setChk('chkAddCover', d.options.addCover);
+            setChk('chkAddToc', d.options.addToc);
+            setChk('chkAddPageNum', d.options.addPageNum);
+            setChk('chkApplyNgAnnots', d.options.applyNgAnnots);
+          }
+          if (d.currentStep >= 1 && d.currentStep <= 5) {
+            savedStep = d.currentStep;
+          }
+          updateCoverPreview();
+          updateNgBadge();
+        }
+      }
+
+      // 2. IndexedDB から読み込み済みPDFファイルを復元
+      let fileData = null;
+      try {
+        fileData = await loadFilesFromDb();
+      } catch (err) {
+        console.warn('IndexedDB restore skipped:', err);
+      }
+
+      if (fileData) {
+        const toU8 = (b) => (b instanceof Uint8Array ? b : new Uint8Array(b));
+        const hydrateAtt = (list) =>
+          (list || []).map((f) => ({
+            ...f,
+            bytes: toU8(f.bytes),
+          }));
+
+        if (fileData.fileSeq) state.fileSeq = Math.max(state.fileSeq, fileData.fileSeq);
+        state.evalFiles = hydrateAtt(fileData.evalFiles);
+        state.preFiles = hydrateAtt(fileData.preFiles);
+        state.postFiles = hydrateAtt(fileData.postFiles);
+        state.groundFiles = hydrateAtt(fileData.groundFiles);
+
+        if (fileData.a4File && fileData.a4File.bytes) {
+          restoredSomething = true;
+          const a4Bytes = toU8(fileData.a4File.bytes);
+          let pdfJsDoc = null;
+          try {
+            pdfJsDoc = await window.PdfBinderEngine.openPdfJs(a4Bytes);
+          } catch (e) {
+            console.warn('A4 pdfJsDoc reopen warning:', e);
+          }
+          state.a4File = {
+            name: fileData.a4File.name,
+            bytes: a4Bytes,
+            totalPages: fileData.a4File.totalPages,
+            pdfJsDoc,
+            chapterMap: new Map(fileData.a4File.chapterMapEntries || []),
+          };
+          const statusEl = $('statusA4');
+          if (statusEl) {
+            statusEl.classList.remove('hidden');
+            statusEl.innerHTML = `✅ <strong>${escapeHtml(state.a4File.name)}</strong>（全 ${state.a4File.totalPages} 頁 / 章索引 ${state.a4File.chapterMap.size} 件 / NG検出 ${state.ngEntries.length} 件）<span style="color:#60a5fa;margin-left:6px;">[自動復元]</span>`;
+          }
+        }
+
+        if (fileData.a3File && fileData.a3File.bytes) {
+          restoredSomething = true;
+          state.a3File = {
+            name: fileData.a3File.name,
+            bytes: toU8(fileData.a3File.bytes),
+            totalPages: fileData.a3File.totalPages,
+            matches: fileData.a3File.matches || [],
+          };
+          const statusA3 = $('statusA3');
+          const matchedCount = state.a3File.matches.filter((m) => m.matched).length;
+          if (statusA3) {
+            statusA3.classList.remove('hidden');
+            statusA3.innerHTML = `✅ <strong>${escapeHtml(state.a3File.name)}</strong>（全 ${state.a3File.totalPages} 枚中 <strong>${matchedCount} 枚</strong> 一致）<span style="color:#60a5fa;margin-left:6px;">[自動復元]</span>`;
+          }
+          if (state.a3File.matches.length > 0 && $('a3MatchSummaryCard')) {
+            $('a3MatchSummaryCard').classList.remove('hidden');
+            $('a3MatchStats').innerHTML = `
+              <span class="stat-pill">A3総枚数: <strong>${state.a3File.totalPages} 枚</strong></span>
+              <span class="stat-pill">差替一致: <strong style="color:#34d399;">${matchedCount} 枚</strong></span>
+              <span class="stat-pill">不一致: <strong style="color:${state.a3File.totalPages - matchedCount > 0 ? '#f87171' : '#94a3b8'};">${state.a3File.totalPages - matchedCount} 枚</strong></span>
+            `;
+            const tbody = $('a3MatchTable').querySelector('tbody');
+            tbody.innerHTML = state.a3File.matches
+              .map(
+                (m) => `
+              <tr>
+                <td>A3-${m.a3Page}</td>
+                <td><strong>${escapeHtml(m.chapNo)}</strong></td>
+                <td>${m.a4Page ? `P.${m.a4Page}` : '-'}</td>
+                <td>${escapeHtml(m.title)}</td>
+                <td>${m.matched ? '<span style="color:#34d399;font-weight:700;">✔ 自動差替OK</span>' : '<span style="color:#f87171;">⚠ 未一致</span>'}</td>
+              </tr>`
+              )
+              .join('');
+          }
+        }
+
+        const totalOthers = state.evalFiles.length + state.preFiles.length + state.postFiles.length + state.groundFiles.length;
+        if (totalOthers > 0) {
+          restoredSomething = true;
+          const statusOthers = $('statusOthers');
+          if (statusOthers) {
+            statusOthers.classList.remove('hidden');
+            statusOthers.innerHTML = `✅ 合計 <strong>${totalOthers} ファイル</strong> 読込済（${state.evalFiles.length > 0 ? `性能評価書: ${state.evalFiles.length}件 ／ ` : ''}構造計算資料: ${state.preFiles.length}件 ／ 別紙計算書: ${state.postFiles.length}件 ／ 地盤関係資料: ${state.groundFiles.length}件）<span style="color:#60a5fa;margin-left:6px;">[自動復元]</span>`;
+          }
+        }
+      }
+
+      if (restoredSomething) {
+        renderStep2Lists();
+        updateNgBadge();
+        checkAndRenderMismatches();
+        if ($('step1Hint')) {
+          $('step1Hint').textContent = '💾 前回の作業内容（設定・読込済PDF）を自動復元しました。そのまま続きから作業できます。';
+        }
+        if (savedStep !== 1) {
+          goToStep(savedStep);
+        }
+      }
+    } finally {
+      isRestoring = false;
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);

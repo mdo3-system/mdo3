@@ -17,20 +17,43 @@ window.PdfBinderEngine = (function () {
   let cachedFontBold = null;
 
   /**
+   * PDF描画・抽出時の文字化け（☒豆腐）を防止するためのテキスト正規化
+   * - Chrome印刷PDF等が吐き出す「康熙部首 (U+2F00-2FDF)」「CJK部首補助 (U+2E80-2EFF)」「CJK互換漢字 (U+F900-FAFF)」
+   *   （例: ⼒→力, ⼈→人, ⼝→口, ⽚→片, ⽞→玄）を通常のJIS漢字へ正規化する
+   * - 丸数字(①)・単位(㎡)・ローマ数字(Ⅱ)・全角括弧/スペース等はそのまま保持する
+   */
+  function normalizePdfText(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uF900-\uFAFF]/g, (ch) => ch.normalize('NFKC'))
+      .replace(/\u33A1/g, 'm\u00B2')
+      .replace(/\u33A5/g, 'm\u00B3')
+      .replace(/\u339C/g, 'mm')
+      .replace(/\u339D/g, 'cm')
+      .replace(/\u339E/g, 'km')
+      .replace(/\u338F/g, 'kg')
+      .replace(/\u3231/g, '(株)')
+      .replace(/\u3232/g, '(有)')
+      .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
+  }
+
+  /**
    * 日本語TTF/OTFフォントをCDNから取得（ブラウザメモリキャッシュ）
+   * ※軽量かつJIS第1・第2水準・丸数字・単位記号を網羅する MPLUS1p（約1.5MB/ウェイト）を優先し、
+   *   BIZUDPGothic（約4.3MB/ウェイト）による出力PDFの容量肥大化（約+4MB）を抑制する
    */
   async function loadJapaneseFonts(onProgress) {
     if (cachedFontRegular && cachedFontBold) {
       return { regular: cachedFontRegular, bold: cachedFontBold };
     }
     const regularUrls = [
-      'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bizudpgothic/BIZUDPGothic-Regular.ttf',
       'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/mplus1p/MPLUS1p-Regular.ttf',
+      'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bizudpgothic/BIZUDPGothic-Regular.ttf',
       'https://fonts.gstatic.com/s/notosansjp/v52/-F6jfjtqLzI2JPCgQBnw7HFyzSD-AsregP8VFBEj75s.ttf',
     ];
     const boldUrls = [
-      'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bizudpgothic/BIZUDPGothic-Bold.ttf',
       'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/mplus1p/MPLUS1p-Bold.ttf',
+      'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bizudpgothic/BIZUDPGothic-Bold.ttf',
       'https://fonts.gstatic.com/s/notosansjp/v52/-F6jfjtqLzI2JPCgQBnw7HFyzSD-AsregP8VFE8k75s.ttf',
     ];
 
@@ -87,7 +110,7 @@ window.PdfBinderEngine = (function () {
       .map((it) => {
         const tx = it.transform;
         return {
-          str: it.str,
+          str: normalizePdfText(it.str),
           x: tx[4],
           y: tx[5], // PDF左下原点座標
           width: it.width || 0,
@@ -407,7 +430,7 @@ window.PdfBinderEngine = (function () {
     const jsDoc = await openPdfJs(uint8Array);
     try {
       const totalPages = jsDoc.numPages;
-      const cleanName = fileName.replace(/\.pdf$/i, '');
+      const cleanName = normalizePdfText(fileName.replace(/\.pdf$/i, ''));
 
       // 1ページ目テキスト解析
       const p1Info = await extractPageLines(jsDoc, 1);
@@ -614,8 +637,8 @@ window.PdfBinderEngine = (function () {
       const pw = fontRegular.widthOfTextAtSize(pageStr, fontSize);
       const xPage = marginR - pw;
 
-      // タイトル（長すぎる場合は省略）
-      let label = entry.title || '(無題)';
+      // タイトル（長すぎる場合は省略・康熙部首等を正規化）
+      let label = normalizePdfText(entry.title || '(無題)');
       const maxLabelW = xPage - xStart - 28;
       while (label.length > 4 && font.widthOfTextAtSize(label, fontSize) > maxLabelW) {
         label = label.slice(0, -2) + '…';
@@ -676,7 +699,7 @@ window.PdfBinderEngine = (function () {
         if (onStatus) onStatus(`${title} (${i + 1}/${pageNums.length}頁 保護解除変換中...)`);
         const page = await pdfJsDoc.getPage(pNum);
         const baseVp = page.getViewport({ scale: 1.0 });
-        const renderScale = 2.0;
+        const renderScale = 1.5;
         const renderVp = page.getViewport({ scale: renderScale });
 
         const canvas = document.createElement('canvas');
@@ -687,7 +710,7 @@ window.PdfBinderEngine = (function () {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         await page.render({ canvasContext: ctx, viewport: renderVp }).promise;
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
         const imgBytes = await fetch(dataUrl).then((r) => r.arrayBuffer());
         const jpgImg = await outDoc.embedJpg(imgBytes);
 
@@ -879,7 +902,7 @@ window.PdfBinderEngine = (function () {
         if (ngByA4Page.has(pNum)) {
           const red = rgb(0.82, 0.08, 0.08);
           for (const ann of ngByA4Page.get(pNum)) {
-            copiedPage.drawText(ann.note.trim(), {
+            copiedPage.drawText(normalizePdfText(ann.note.trim()), {
               x: ann.x,
               y: ann.y,
               size: ann.fontSize || 9,
@@ -961,6 +984,7 @@ window.PdfBinderEngine = (function () {
   }
 
   return {
+    normalizePdfText,
     openPdfJs,
     extractPageLines,
     loadJapaneseFonts,
