@@ -28,7 +28,12 @@ export const DEFAULT_BEAMS = [
     botSpec: '1-D13',
     stirrupBar: 'D10@200',
     incTopStirrup: true,
-    incBotStirrup: true
+    incBotStirrup: true,
+    showSutecon: true,
+    suteconT: 30,
+    showSaiseki: true,
+    saisekiT: 60,
+    showSubDims: false
   },
   {
     id: 'FG2',
@@ -47,7 +52,12 @@ export const DEFAULT_BEAMS = [
     botSpec: '1-D13',
     stirrupBar: 'D10@200',
     incTopStirrup: true,
-    incBotStirrup: true
+    incBotStirrup: true,
+    showSutecon: true,
+    suteconT: 30,
+    showSaiseki: true,
+    saisekiT: 60,
+    showSubDims: false
   }
 ];
 

@@ -17,9 +17,13 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
     subLayerConfig = {}
   } = options;
 
-  const suteconH = (subLayerConfig.showSutecon !== false) ? Math.max(0, Number(subLayerConfig.suteconT ?? 30)) : 0;
-  const saisekiH = (subLayerConfig.showSaiseki !== false) ? Math.max(0, Number(subLayerConfig.saisekiT ?? 60)) : 0;
-  const showSubDims = subLayerConfig.showSubDims === true;
+  const showSutecon = (beam.showSutecon !== undefined) ? (beam.showSutecon !== false) : (subLayerConfig.showSutecon !== false);
+  const suteconTVal = (beam.suteconT !== undefined) ? beam.suteconT : (subLayerConfig.suteconT ?? 30);
+  const showSaiseki = (beam.showSaiseki !== undefined) ? (beam.showSaiseki !== false) : (subLayerConfig.showSaiseki !== false);
+  const saisekiTVal = (beam.saisekiT !== undefined) ? beam.saisekiT : (subLayerConfig.saisekiT ?? 60);
+  const suteconH = showSutecon ? Math.max(0, Number(suteconTVal)) : 0;
+  const saisekiH = showSaiseki ? Math.max(0, Number(saisekiTVal)) : 0;
+  const showSubDims = (beam.showSubDims !== undefined) ? (beam.showSubDims === true) : (subLayerConfig.showSubDims === true);
 
   let g = targetContainerOrGroup;
   if (typeof g === 'string') {
@@ -170,14 +174,28 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   // 天端がスラブと揃うかどうか
   const isSlabFlush = (aboveGl <= (beam.glToSlab || 50));
 
+  const drawSuteconHatch = (x1, x2, yTopS, hS) => {
+    if (hS <= 0 || x2 - x1 < 40) return;
+    const midX = (x1 + x2) / 2;
+    const dx = hS;
+    [-16, 0, 16].forEach((off) => {
+      const bx = midX + off;
+      line(bx - dx / 2, yTopS + hS, bx + dx / 2, yTopS, "#94a3b8", 0.7);
+    });
+  };
+
   const drawGravelXs = (x1, x2, yTopG, hG) => {
-    if (hG <= 0 || x2 - x1 < 30) return;
-    const sz = Math.min(hG * 0.28, 14);
-    const cy = yTopG + hG / 2;
-    const step = 90;
-    for (let cx = x1 + 40; cx <= x2 - 30; cx += step) {
-      line(cx - sz, cy - sz, cx + sz, cy + sz, "#94a3b8", 1.2);
-      line(cx - sz, cy + sz, cx + sz, cy - sz, "#94a3b8", 1.2);
+    if (hG <= 0 || x2 - x1 < 40) return;
+    const yBotG = yTopG + hG;
+    const dx = hG * 0.36;
+    const step = 120;
+    for (let cx = x1 + 45; cx <= x2 - 35; cx += step) {
+      // 主斜線 (左下→右上)
+      line(cx - dx, yBotG, cx + dx, yTopG, "#64748b", 0.7);
+      // 上端V分岐
+      line(cx + dx * 0.56, yTopG + hG * 0.22, cx + dx * 0.12, yTopG, "#64748b", 0.7);
+      // 下端∧分岐
+      line(cx - dx * 0.56, yBotG - hG * 0.22, cx - dx * 0.12, yBotG, "#64748b", 0.7);
     }
   };
 
@@ -204,7 +222,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
         [xBaseEnd + 40, yBaseBot],
         [xBaseEnd + 40, yBaseBot + suteconH],
         [xOutFace - 40, yBaseBot + suteconH]
-      ], "#94a3b8", "rgba(148,163,184,0.22)", 1.2);
+      ], "#94a3b8", "rgba(148,163,184,0.12)", 0.7);
+      drawSuteconHatch(xOutFace - 40, xBaseEnd + 40, yBaseBot, suteconH);
     }
 
     if (saisekiH > 0) {
@@ -220,7 +239,7 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
         [xBaseEnd + 40, yFootGTop + saisekiH],
         [xOutFace - 40, yFootGTop + saisekiH]
       ];
-      poly(gravelPts, "#64748b", "rgba(100,116,139,0.15)", 1);
+      poly(gravelPts, "#64748b", "rgba(100,116,139,0.1)", 0.7);
       drawGravelXs(xOutFace - 40, xBaseEnd + 40, yFootGTop, saisekiH);
       drawGravelXs(xSlopeEnd + 10, xBreak, ySlabBot, saisekiH);
     }
@@ -249,7 +268,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
         [xBaseEnd + 30, yBaseBot],
         [xBaseEnd + 30, yBaseBot + suteconH],
         [xBaseStart - 30, yBaseBot + suteconH]
-      ], "#94a3b8", "rgba(148,163,184,0.22)", 1.2);
+      ], "#94a3b8", "rgba(148,163,184,0.12)", 0.7);
+      drawSuteconHatch(xBaseStart - 30, xBaseEnd + 30, yBaseBot, suteconH);
     }
 
     if (saisekiH > 0) {
@@ -270,7 +290,7 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
         [xSlopeStartL - 20, ySlabBot + saisekiH],
         [xBreakL, ySlabBot + saisekiH]
       ];
-      poly(gravelPts, "#64748b", "rgba(100,116,139,0.15)", 1);
+      poly(gravelPts, "#64748b", "rgba(100,116,139,0.1)", 0.7);
       drawGravelXs(xBreakL, xSlopeStartL - 10, ySlabBot, saisekiH);
       drawGravelXs(xBaseStart - 30, xBaseEnd + 30, yFootGTop, saisekiH);
       drawGravelXs(xSlopeEnd + 10, xBreakR, ySlabBot, saisekiH);
@@ -299,7 +319,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
       const sR = (yBaseBot > ySlabBot) ? (xInFace + 30) : xBreakR;
       poly([
         [sL, yBaseBot], [sR, yBaseBot], [sR, yBaseBot + suteconH], [sL, yBaseBot + suteconH]
-      ], "#94a3b8", "rgba(148,163,184,0.22)", 1.2);
+      ], "#94a3b8", "rgba(148,163,184,0.12)", 0.7);
+      drawSuteconHatch(sL, sR, yBaseBot, suteconH);
     }
 
     if (saisekiH > 0) {
@@ -307,20 +328,20 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
       if (yBaseBot > ySlabBot) {
         poly([
           [xBreakL, ySlabBot], [xOutFace, ySlabBot], [xOutFace, ySlabBot + saisekiH], [xBreakL, ySlabBot + saisekiH]
-        ], "#64748b", "rgba(100,116,139,0.15)", 1);
+        ], "#64748b", "rgba(100,116,139,0.1)", 0.7);
         poly([
           [xInFace, ySlabBot], [xBreakR, ySlabBot], [xBreakR, ySlabBot + saisekiH], [xInFace, ySlabBot + saisekiH]
-        ], "#64748b", "rgba(100,116,139,0.15)", 1);
+        ], "#64748b", "rgba(100,116,139,0.1)", 0.7);
         poly([
           [xOutFace - 30, yFootGTop], [xInFace + 30, yFootGTop], [xInFace + 30, yFootGTop + saisekiH], [xOutFace - 30, yFootGTop + saisekiH]
-        ], "#64748b", "rgba(100,116,139,0.15)", 1);
+        ], "#64748b", "rgba(100,116,139,0.1)", 0.7);
         drawGravelXs(xBreakL, xOutFace, ySlabBot, saisekiH);
         drawGravelXs(xOutFace - 30, xInFace + 30, yFootGTop, saisekiH);
         drawGravelXs(xInFace, xBreakR, ySlabBot, saisekiH);
       } else {
         poly([
           [xBreakL, yFootGTop], [xBreakR, yFootGTop], [xBreakR, yFootGTop + saisekiH], [xBreakL, yFootGTop + saisekiH]
-        ], "#64748b", "rgba(100,116,139,0.15)", 1);
+        ], "#64748b", "rgba(100,116,139,0.1)", 0.7);
         drawGravelXs(xBreakL, xBreakR, yFootGTop, saisekiH);
       }
     }

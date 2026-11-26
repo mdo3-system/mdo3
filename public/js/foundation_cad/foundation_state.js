@@ -70,6 +70,12 @@ class FoundationStateManager {
     const newBeam = JSON.parse(JSON.stringify(baseBeam));
     newBeam.id = newId;
     newBeam.title = newId;
+    // 捨てコン・砕石・寸法明示設定は他の断面へ引き継がず個別デフォルトにする
+    newBeam.showSutecon = DEFAULT_SUB_LAYER.showSutecon;
+    newBeam.suteconT = DEFAULT_SUB_LAYER.suteconT;
+    newBeam.showSaiseki = DEFAULT_SUB_LAYER.showSaiseki;
+    newBeam.saisekiT = DEFAULT_SUB_LAYER.saisekiT;
+    newBeam.showSubDims = DEFAULT_SUB_LAYER.showSubDims;
     this.beamList.push(newBeam);
     this.currentBeamIndex = this.beamList.length - 1;
     this.autoSave();

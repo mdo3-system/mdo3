@@ -13,9 +13,6 @@ import { calcRebarDt, getBarRadius } from './foundation_calc.js';
 import { REBAR_DATA } from './foundation_constants.js';
 
 export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortBar: 'D13@150', longBar: 'D10@300' }, subLayerConfig = {}) {
-  const suteconH = (subLayerConfig.showSutecon !== false) ? Math.max(0, Number(subLayerConfig.suteconT ?? 30)) : 0;
-  const saisekiH = (subLayerConfig.showSaiseki !== false) ? Math.max(0, Number(subLayerConfig.saisekiT ?? 60)) : 0;
-  const showSubDims = subLayerConfig.showSubDims === true;
   const numBeams = (beamList && beamList.length) ? beamList.length : 1;
   const pitchX = 5200; // 符号ごとの配置間隔 (FG1対比表とFG2左端文字が絶対に被らないよう5200mm確保)
   const minX = -1500;
@@ -245,6 +242,14 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     const isDoubleStem = (b.stemArrangement === 'double');
     const isDoubleSlab = (b.slabArrangement === 'double');
 
+    const showSutecon = (b.showSutecon !== undefined) ? (b.showSutecon !== false) : (subLayerConfig.showSutecon !== false);
+    const suteconTVal = (b.suteconT !== undefined) ? b.suteconT : (subLayerConfig.suteconT ?? 30);
+    const showSaiseki = (b.showSaiseki !== undefined) ? (b.showSaiseki !== false) : (subLayerConfig.showSaiseki !== false);
+    const saisekiTVal = (b.saisekiT !== undefined) ? b.saisekiT : (subLayerConfig.saisekiT ?? 60);
+    const suteconH = showSutecon ? Math.max(0, Number(suteconTVal)) : 0;
+    const saisekiH = showSaiseki ? Math.max(0, Number(saisekiTVal)) : 0;
+    const showSubDims = (b.showSubDims !== undefined) ? (b.showSubDims === true) : (subLayerConfig.showSubDims === true);
+
     const aboveGl = (typeof b.aboveGl === 'number') ? b.aboveGl : 400;
     const embedH = (typeof b.embedH === 'number') ? b.embedH : 500;
     const totalH = aboveGl + embedH;
@@ -305,15 +310,28 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     dxf += dText(`【 符号 : ${b.title || b.id} 】 ${typeLabel}`, leftEdgeX - 200, yTop + 220, "TEXT", 70);
     dxf += dText(`仕様: ${stemTypeDesc}・${slabTypeDesc} | 幅${stemW}×梁成D${concD}mm (全高${totalH}mm)`, leftEdgeX - 200, yTop + 135, "TEXT", 48);
 
-    // 砕石 × 記号ヘルパー
-    const dGravelXs = (gx1, gx2, yTopG, hG) => {
-      if (hG <= 0 || gx2 - gx1 < 30) return "";
+    // 捨てコン 3本線ハッチ & 砕石 JIS断面記号ヘルパー (細線 GRAVEL レイヤ)
+    const dSuteconHatch = (sx1, sx2, yTopS, hS) => {
+      if (hS <= 0 || sx2 - sx1 < 40) return "";
       let out = "";
-      const sz = Math.min(hG * 0.28, 14);
-      const cy = yTopG - hG / 2;
-      for (let cx = gx1 + 40; cx <= gx2 - 30; cx += 90) {
-        out += dLine(cx - sz, cy - sz, cx + sz, cy + sz, "GRAVEL");
-        out += dLine(cx - sz, cy + sz, cx + sz, cy - sz, "GRAVEL");
+      const midX = (sx1 + sx2) / 2;
+      const dx = hS;
+      [-16, 0, 16].forEach((off) => {
+        const bx = midX + off;
+        out += dLine(bx - dx / 2, yTopS - hS, bx + dx / 2, yTopS, "GRAVEL");
+      });
+      return out;
+    };
+
+    const dGravelXs = (gx1, gx2, yTopG, hG) => {
+      if (hG <= 0 || gx2 - gx1 < 40) return "";
+      let out = "";
+      const yBotG = yTopG - hG;
+      const dx = hG * 0.36;
+      for (let cx = gx1 + 45; cx <= gx2 - 35; cx += 120) {
+        out += dLine(cx - dx, yBotG, cx + dx, yTopG, "GRAVEL");
+        out += dLine(cx + dx * 0.56, yTopG - hG * 0.22, cx + dx * 0.12, yTopG, "GRAVEL");
+        out += dLine(cx - dx * 0.56, yBotG + hG * 0.22, cx - dx * 0.12, yBotG, "GRAVEL");
       }
       return out;
     };
@@ -338,6 +356,7 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
         dxf += dLine(xOut - 40, yBot - suteconH, xBaseEnd + 40, yBot - suteconH, "GRAVEL");
         dxf += dLine(xBaseEnd + 40, yBot - suteconH, xBaseEnd + 40, yBot, "GRAVEL");
         dxf += dLine(xOut - 40, yBot, xBaseEnd + 40, yBot, "GRAVEL");
+        dxf += dSuteconHatch(xOut - 40, xBaseEnd + 40, yBot, suteconH);
       }
 
       if (saisekiH > 0) {
@@ -373,6 +392,7 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
         dxf += dLine(xBaseStart - 30, yBot - suteconH, xBaseEnd + 30, yBot - suteconH, "GRAVEL");
         dxf += dLine(xBaseEnd + 30, yBot - suteconH, xBaseEnd + 30, yBot, "GRAVEL");
         dxf += dLine(xBaseStart - 30, yBot, xBaseEnd + 30, yBot, "GRAVEL");
+        dxf += dSuteconHatch(xBaseStart - 30, xBaseEnd + 30, yBot, suteconH);
       }
 
       if (saisekiH > 0) {
@@ -417,6 +437,7 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
         dxf += dLine(sL, yBot - suteconH, sR, yBot - suteconH, "GRAVEL");
         dxf += dLine(sR, yBot - suteconH, sR, yBot, "GRAVEL");
         dxf += dLine(sL, yBot, sR, yBot, "GRAVEL");
+        dxf += dSuteconHatch(sL, sR, yBot, suteconH);
       }
 
       if (saisekiH > 0) {
