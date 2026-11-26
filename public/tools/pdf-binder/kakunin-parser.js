@@ -19,6 +19,16 @@ window.KakuninParser = (function () {
       .replace(/[：]/g, ':');
   }
 
+  /**
+   * 確認申請書PDF特有の「【ロ．氏      名】」「【イ．最 高 の 高 さ】」のような
+   * 括弧内の文字間スペースや、ラベル内のスペースを詰めて正規化する
+   */
+  function normalizeLineForMatch(str) {
+    return toHalfWidth(str)
+      .replace(/【([^】]+)】/g, (_, inner) => `【${inner.replace(/[\s　]+/g, '')}】`)
+      .replace(/(地\s+上|地\s+下|階\s+数|高\s+さ|建\s+築\s+主|代\s+理\s+者|設\s+計\s+者|工\s+事\s+監\s+理\s+者|工\s+事\s+施\s+工\s+者)/g, (m) => m.replace(/\s+/g, ''));
+  }
+
   function splitTel(telStr) {
     if (!telStr) return ['', '', ''];
     const hw = toHalfWidth(telStr);
@@ -52,7 +62,8 @@ window.KakuninParser = (function () {
 
   function extractAfterLabel(lines, patterns, stopPattern) {
     for (let i = 0; i < lines.length; i++) {
-      const t = lines[i].text;
+      const rawT = lines[i].text;
+      const t = normalizeLineForMatch(rawT);
       for (const pat of patterns) {
         const m = t.match(pat);
         if (m) {
@@ -63,9 +74,10 @@ window.KakuninParser = (function () {
           // 同じ行に値がなければ次の1〜3行を確認（表・枠組みPDF対応）
           for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
             const nt = cleanValue(lines[j].text);
+            const ntNorm = normalizeLineForMatch(nt);
             if (!nt) continue;
-            if (stopPattern && stopPattern.test(nt)) break;
-            if (/^【?\s*\d{1,2}\s*[.．]/.test(nt)) break;
+            if (stopPattern && stopPattern.test(ntNorm)) break;
+            if (/^【?\s*\d{1,2}\s*[.．]/.test(ntNorm)) break;
             if (!NOISE_ONLY_RE.test(nt)) {
               return nt;
             }
@@ -122,7 +134,7 @@ window.KakuninParser = (function () {
     const pdfJsDoc = await window.PdfBinderEngine.openPdfJs(uint8Array);
 
     try {
-      const maxPages = Math.min(pdfJsDoc.numPages, 8);
+      const maxPages = Math.min(pdfJsDoc.numPages, 12);
       const pageLines = [];
       let fullText = '';
 
@@ -191,20 +203,28 @@ window.KakuninParser = (function () {
         kakuninNoNum: '',
       };
 
-      // 各面（第一面〜第四面）のページ特定（見出し文字列優先、なければページ番号フォールバック）
-      const pageTexts = pageLines.map((ls) => ls.map((l) => l.text).join('\n'));
-      const findFaceLines = (faceRegex, fallbackIdx) => {
-        const idx = pageTexts.findIndex((txt) => faceRegex.test(txt));
-        if (idx !== -1) return pageLines[idx];
-        return pageLines[fallbackIdx] || [];
-      };
-      const face1Lines = findFaceLines(/第一面|（1面）|\(1面\)/, 0);
-      const face2Lines = findFaceLines(/第二面|（2面）|\(2面\)/, 1);
-      const face3Lines = findFaceLines(/第三面|（3面）|\(3面\)/, 2);
-      const face4Lines = findFaceLines(/第四面|（4面）|\(4面\)/, 3);
-      const face2Text = toHalfWidth(face2Lines.map((l) => l.text).join('\n'));
-      const face3Text = toHalfWidth(face3Lines.map((l) => l.text).join('\n'));
-      const face4Text = toHalfWidth(face4Lines.map((l) => l.text).join('\n'));
+      // 各面（第一面・第二面 / 第三面 / 第四面 / 第五面）の複数ページ対応グルーピング
+      const faceBuckets = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+      let activeFace = 1;
+      for (let pIdx = 0; pIdx < pageLines.length; pIdx++) {
+        const ls = pageLines[pIdx];
+        const pTxt = normalizeLineForMatch(ls.map((l) => l.text).join('\n'));
+        if (/第一面|\(1面\)/.test(pTxt)) activeFace = 1;
+        else if (/第二面|\(2面\)|建築主等の概要/.test(pTxt)) activeFace = 2;
+        else if (/第三面|\(3面\)|建築物及びその敷地に関する事項/.test(pTxt)) activeFace = 3;
+        else if (/第四面|\(4面\)|建築物別概要/.test(pTxt)) activeFace = 4;
+        else if (/第五面|\(5面\)|建築物の階別概要/.test(pTxt)) activeFace = 5;
+        faceBuckets[activeFace].push(...ls);
+      }
+      // 第一面がない（第二面から始まる）PDFの場合は、第二面を建築主等のブロックとしても使う
+      const face1Lines = faceBuckets[1].length > 0 ? faceBuckets[1] : faceBuckets[2];
+      const face2Lines = faceBuckets[2].length > 0 ? faceBuckets[2] : (pageLines[1] || pageLines[0] || []);
+      const face3Lines = faceBuckets[3].length > 0 ? faceBuckets[3] : (pageLines[2] || []);
+      const face4Lines = faceBuckets[4].length > 0 ? faceBuckets[4] : (pageLines[3] || []);
+      const face2Text = normalizeLineForMatch(face2Lines.map((l) => l.text).join('\n'));
+      const face3Text = normalizeLineForMatch(face3Lines.map((l) => l.text).join('\n'));
+      const face4Text = normalizeLineForMatch(face4Lines.map((l) => l.text).join('\n'));
+      const allNormText = normalizeLineForMatch(fullText);
 
       // 1. 提出先（確認検査機関・建築主事）
       for (const ln of face1Lines) {
@@ -221,16 +241,25 @@ window.KakuninParser = (function () {
         }
       }
 
-      // 2. 建築物の名称（2面9）
+      // 2. 建築物の名称（2面9：建築物の名称 / 備考 / ページ右上ヘッダー [...]）
       const namePats = [
-        /【?\s*[9９]\s*[.．]?\s*建築物の名称\s*】?[：:\s　]*(.*)/,
-        /【?\s*(?:建築物の名称|工事名称|件名)\s*】?[：:\s　]*(.*)/,
+        /【?9\.?建築物の名称】?[：:\s　]*(.*)/,
+        /【?(?:建築物の名称|工事名称|件名)】?[：:\s　]*(.*)/,
       ];
-      const nameStop = /【?\s*(?:10|１０)\s*[.．]|敷地の位置|建築物の所在地/;
+      const nameStop = /【?10\.|敷地の位置|建築物の所在地/;
       data.projectName = extractAfterLabel(face2Lines, namePats, nameStop)
         || extractAfterLabel(allLines, namePats, nameStop);
+      if (!data.projectName) {
+        // 新様式では第二面の【9.備考】に工事名称が入ることが多い
+        data.projectName = extractAfterLabel(face2Lines, [/【?9\.?備考】?[：:\s　]*(.*)/]);
+      }
+      if (!data.projectName) {
+        // ページ右上ヘッダー「[〇〇〇 新築工事]」フォールバック
+        const mBracket = fullText.match(/^\s*\[([^\[\]\n]{3,60})\]\s*$/m);
+        if (mBracket) data.projectName = cleanValue(mBracket[1]);
+      }
       if (data.projectName) {
-        data.projectName = data.projectName.replace(/(?:【?\s*(?:10|１０)\s*[.．]|建築物の所在地).*$/, '').trim();
+        data.projectName = data.projectName.replace(/(?:【?10\.|建築物の所在地).*$/, '').trim();
       }
       if (!data.projectName) {
         const mProj = (face2Text || fullText).match(/(（仮称）[^\n\r]{2,40})/);
@@ -239,32 +268,32 @@ window.KakuninParser = (function () {
 
       // 3. 建設場所・所在地（3面1：地名地番 / 住居表示）
       const addrPats = [
-        /【?\s*[1１]\s*[.．]?\s*(?:地名地番|敷地の位置)\s*】?[：:\s　]*(.*)/,
-        /【?\s*(?:[イロ]\s*[.．]?\s*)?地名地番\s*】?[：:\s　]*(.*)/,
-        /【?\s*(?:敷地の位置|建築場所|建設場所)\s*】?[：:\s　]*(.*)/,
-        /【?\s*(?:[イロ]\s*[.．]?\s*)?住居表示\s*】?[：:\s　]*(.*)/,
+        /【?1\.?(?:地名地番|敷地の位置)】?[：:\s　]*(.*)/,
+        /【?(?:[イロ]\.?)?地名地番】?[：:\s　]*(.*)/,
+        /【?(?:敷地の位置|建築場所|建設場所)】?[：:\s　]*(.*)/,
+        /【?(?:[イロ2]\.?)?住居表示】?[：:\s　]*(.*)/,
       ];
-      const addrStop = /【?\s*[2２]\s*[.．]|都市計画区域|準都市計画区域|防火地域/;
+      const addrStop = /【?2\.|都市計画区域|準都市計画区域|防火地域/;
       data.address = extractAfterLabel(face3Lines, addrPats, addrStop)
         || extractAfterLabel(allLines, addrPats, addrStop);
       if (data.address) {
-        data.address = data.address.replace(/(?:【?\s*[ロ2２]\s*[.．]|住居表示|都市計画区域|防火地域).*$/, '').trim();
+        data.address = data.address.replace(/(?:【?[ロ2]\.|住居表示|都市計画区域|防火地域).*$/, '').trim();
       }
 
       // 4. 主要用途（3面8）
       const usagePats = [
-        /【?\s*[8８]\s*[.．]?\s*主要用途\s*】?[：:\s　]*(.*)/,
-        /【?\s*(?:[イロ]\s*[.．]?\s*)?主要用途(?:の区分)?\s*】?[：:\s　]*(.*)/,
-        /【?\s*建築物の用途\s*】?[：:\s　]*(.*)/,
+        /【?8\.?主要用途】?[：:\s　]*(.*)/,
+        /【?(?:[イロ]\.?)?主要用途(?:の区分)?】?[：:\s　]*(.*)/,
+        /【?建築物の用途】?[：:\s　]*(.*)/,
       ];
-      const usageStop = /【?\s*[9９]\s*[.．]|工事種別|建築面積/;
+      const usageStop = /【?9\.|工事種別|建築面積/;
       data.usage = extractAfterLabel(face3Lines, usagePats, usageStop)
         || extractAfterLabel(allLines, usagePats, usageStop);
       if (data.usage) {
         data.usage = data.usage
-          .replace(/^(?:[（\(]?区分[）\)]?\s*)+/, '')
+          .replace(/^(?:[（\(]\s*区分\s*\d{0,6}\s*[）\)]\s*)+/, '')
           .replace(/^\d{4,5}[\s　]*/, '')
-          .replace(/(?:【?\s*[9９]\s*[.．]|工事種別).*$/, '')
+          .replace(/(?:【?9\.|工事種別).*$/, '')
           .trim();
       }
       if (!data.usage && /一戸建ての住宅/.test(fullText)) {
@@ -274,81 +303,83 @@ window.KakuninParser = (function () {
       }
 
       // 5. 工事種別
-      if (/【工事種別】[^\n]*増築|\b増築\b/.test(fullText) && !/新築/.test(fullText)) {
+      if (/【工事種別】[^\n]*増築|\b増築\b/.test(allNormText) && !/新築/.test(allNormText)) {
         data.workType = '増築';
-      } else if (/【工事種別】[^\n]*改築/.test(fullText)) {
+      } else if (/【工事種別】[^\n]*改築/.test(allNormText)) {
         data.workType = '改築';
-      } else if (/新築/.test(fullText)) {
+      } else if (/新築/.test(allNormText)) {
         data.workType = '新築';
       }
 
       // 6. 構造
-      const structMatch = fullText.match(/(?:【構造】|構造[：:\s　]+)([^\n]{2,30})/);
+      const structMatch = allNormText.match(/(?:【?(?:\d+\.|ハ\.)?構造】|構造[：:\s　]+)([^\n]{2,30})/);
       if (structMatch) {
         const sTxt = cleanValue(structMatch[1]);
         if (/木造/.test(sTxt)) data.structure = '木造';
         else if (/鉄骨造/.test(sTxt)) data.structure = '鉄骨造';
         else if (/鉄筋コンクリート/.test(sTxt)) data.structure = '鉄筋コンクリート造';
-        const subM = sTxt.match(/一部\s*([^\s　、]+)/);
-        if (subM) data.subStructure = subM[1].replace(/造$/, '');
+        const subM = sTxt.match(/一部\s*([^\s　、造]+)/);
+        if (subM) data.subStructure = subM[1];
       }
 
       // 7. 階数（地上・地下）
-      const hwText = toHalfWidth(fullText);
-      const mAbove = (face4Text || hwText).match(/地上\s*([0-9]+)\s*階/) || hwText.match(/地上\s*([0-9]+)\s*階/);
+      const mAbove = (face3Text + '\n' + face4Text + '\n' + allNormText).match(/地上\s*\(?\s*([0-9]+)\s*\)?\s*階?/)
+        || face4Text.match(/地階を除く階数】?\s*([0-9]+)/);
       if (mAbove) data.storiesAbove = mAbove[1];
-      const mBelow = (face4Text || hwText).match(/地下\s*([0-9]+)\s*階/) || hwText.match(/地下\s*([0-9]+)\s*階/);
+      const mBelow = (face3Text + '\n' + face4Text + '\n' + allNormText).match(/地下\s*\(?\s*([0-9]+)\s*\)?\s*階?/);
       if (mBelow && mBelow[1] !== '0') data.storiesBelow = mBelow[1];
 
       // 8. 建築面積（3面10）・延べ面積（3面11）
-      const areaSource = face3Text || hwText;
-      const mBuildBlock = areaSource.match(/(?:【?\s*10\s*\.?\s*建築面積|建築面積)([\s\S]{0,300}?)(?=【?\s*11\s*\.?\s*延べ面積|延べ面積|【?\s*12\s*\.|$)/);
+      const areaSource = face3Text || allNormText;
+      const mBuildBlock = areaSource.match(/(?:【?10\.?建築面積|建築面積)([\s\S]{0,350}?)(?=【?11\.?延べ面積|延べ面積|【?12\.|$)/);
       if (mBuildBlock) {
-        data.buildingArea = extractBlockNumber(mBuildBlock[1], ['合計', '申請部分', '建築面積']);
+        data.buildingArea = extractBlockNumber(mBuildBlock[1], ['合計', '申請部分', '建築物全体', '建築面積']);
       }
       if (!data.buildingArea) {
-        const mBA = hwText.match(/建築面積[\s\S]{0,80}?(\d+\.\d{1,2})/);
+        const mBA = allNormText.match(/建築面積[\s\S]{0,80}?(\d+\.\d{1,2})/);
         if (mBA) data.buildingArea = mBA[1];
       }
 
-      const mTotalBlock = areaSource.match(/(?:【?\s*11\s*\.?\s*延べ面積|延べ面積)([\s\S]{0,350}?)(?=【?\s*12\s*\.|【?\s*13\s*\.|容積率|$)/);
+      const mTotalBlock = areaSource.match(/(?:【?11\.?延べ面積|延べ面積)([\s\S]{0,450}?)(?=【?12\.|【?13\.|容積率|$)/);
       if (mTotalBlock) {
-        data.totalArea = extractBlockNumber(mTotalBlock[1], ['合計', '申請部分', '延べ面積']);
+        data.totalArea = extractBlockNumber(mTotalBlock[1], ['合計', '申請部分', '建築物全体', '延べ面積']);
       }
       if (!data.totalArea) {
-        const mTA = hwText.match(/延べ面積[\s\S]{0,80}?(\d+\.\d{1,2})/);
+        const mTA = allNormText.match(/延べ面積[\s\S]{0,80}?(\d+\.\d{1,2})/);
         if (mTA) data.totalArea = mTA[1];
       }
 
       // 9. 高さ（4面9：最高の高さ・最高の軒の高さ）
-      const heightSource = face4Text || hwText;
-      const mHeightBlock = heightSource.match(/(?:【?\s*9\s*\.?\s*建築物の高さ等|最高の高さ)([\s\S]{0,300}?)(?=【?\s*10\s*\.|【?\s*11\s*\.|$)/);
+      const heightSource = (face4Text ? face4Text + '\n' : '') + (face3Text || allNormText);
+      const mHeightBlock = heightSource.match(/(?:【?9\.?高さ】?|【?13\.?建築物の高さ等】?|最高の高さ)([\s\S]{0,300}?)(?=【?10\.|【?14\.|$)/);
       const hTarget = mHeightBlock ? mHeightBlock[0] : heightSource;
-      const mMaxH = hTarget.match(/最高の高さ[\s\S]{0,60}?(\d+\.\d{1,3}|\d+\.?\d*)/);
+      const mMaxH = hTarget.match(/最高の高さ】?[\s\S]{0,60}?(\d+\.\d{1,3}|\d+\.?\d*)/);
       if (mMaxH && !mMaxH[1].endsWith('.')) data.maxHeight = mMaxH[1];
-      const mEavesH = hTarget.match(/最高の軒の高さ[\s\S]{0,60}?(\d+\.\d{1,3}|\d+\.?\d*)/);
+      const mEavesH = hTarget.match(/最高の軒の高さ】?[\s\S]{0,60}?(\d+\.\d{1,3}|\d+\.?\d*)/);
       if (mEavesH && !mEavesH[1].endsWith('.')) data.eavesHeight = mEavesH[1];
 
-      // 10. 建築主・代理者・設計者・工事監理者・工事施工者ブロック解析（第一面中心）
+      // 10. 建築主・代理者・設計者・工事監理者・工事施工者ブロック解析（第一面・第二面）
       const p1Lines = face1Lines;
       let currentSection = '';
       for (let i = 0; i < p1Lines.length; i++) {
-        const t = p1Lines[i].text;
+        const rawT = p1Lines[i].text;
+        const t = normalizeLineForMatch(rawT);
         const nextLine = (i + 1 < p1Lines.length) ? p1Lines[i + 1].text : '';
 
-        if (/【?\s*[1１]\s*[.．]?\s*建築主|【?\s*申請者/.test(t) && !/建築主事/.test(t)) currentSection = 'owner';
-        else if (/【?\s*[2２]\s*[.．]?\s*代理者/.test(t)) currentSection = 'agent';
-        else if (/【?\s*[3３]\s*[.．]?\s*設計者|代表となる設計者/.test(t)) currentSection = 'designer';
-        else if (/【?\s*[4４]\s*[.．]?\s*工事監理者/.test(t)) currentSection = 'kanri';
-        else if (/【?\s*[5５]\s*[.．]?\s*工事施工者/.test(t)) currentSection = 'seiko';
-        else if (/^【?\s*建築主\s*】?$/.test(t)) currentSection = 'owner';
-        else if (/^【?\s*代理者\s*】?$/.test(t)) currentSection = 'agent';
-        else if (/^【?\s*設計者\s*】?$/.test(t)) currentSection = 'designer';
-        else if (/^【?\s*工事監理者\s*】?$/.test(t)) currentSection = 'kanri';
-        else if (/^【?\s*工事施工者\s*】?$/.test(t)) currentSection = 'seiko';
+        if (/【?1\.?建築主|【?申請者/.test(t) && !/建築主事/.test(t)) currentSection = 'owner';
+        else if (/【?2\.?代理者/.test(t)) currentSection = 'agent';
+        else if (/【?3\.?設計者|代表となる設計者/.test(t)) currentSection = 'designer';
+        else if (/【?4\.?建築設備/.test(t)) currentSection = 'equip';
+        else if (/【?[45]\.?工事監理者/.test(t)) currentSection = 'kanri';
+        else if (/【?[56]\.?工事施工者/.test(t)) currentSection = 'seiko';
+        else if (/^【?建築主】?$/.test(t)) currentSection = 'owner';
+        else if (/^【?代理者】?$/.test(t)) currentSection = 'agent';
+        else if (/^【?設計者】?$/.test(t)) currentSection = 'designer';
+        else if (/^【?工事監理者】?$/.test(t)) currentSection = 'kanri';
+        else if (/^【?工事施工者】?$/.test(t)) currentSection = 'seiko';
 
         // 氏名（【ロ. 氏名】や【氏名】、次行フォールバック対応）
-        const mName = t.match(/(?:【?[^】\n]*?(?:氏名または名称|氏名又は名称|氏名)\s*】?)[：:\s　]*(.*)/);
+        const mName = t.match(/(?:【?[^】\n]*?(?:氏名または名称|氏名又は名称|氏名)】?)[：:\s　]*(.*)/);
         if (mName && !/フリガナ|ふりがな/.test(t)) {
           let nm = cleanValue(mName[1]).replace(/\s*印$/, '').replace(/(?:フリガナ|ふりがな).*$/, '').trim();
           if (!nm || NOISE_ONLY_RE.test(nm)) {
@@ -365,7 +396,7 @@ window.KakuninParser = (function () {
         }
 
         // 住所・所在地（【ニ. 住所】【ホ. 所在地】、次行フォールバック対応）
-        const mAddr = t.match(/(?:【?[^】\n]*?(?:住所|所在地)\s*】?)[：:\s　]*(.*)/);
+        const mAddr = t.match(/(?:【?[^】\n]*?(?:住所|所在地)】?)[：:\s　]*(.*)/);
         if (mAddr) {
           let ad = cleanValue(mAddr[1]).replace(/^〒?\d{3}-?\d{4}\s*/, '').replace(/(?:電話|TEL).*$/i, '').trim();
           if (!ad || NOISE_ONLY_RE.test(ad)) {
@@ -394,8 +425,8 @@ window.KakuninParser = (function () {
           if (currentSection === 'seiko' && !data.seikoTel) data.seikoTel = telVal;
         }
 
-        // 建築士資格・登録番号（例: （一級）建築士（大臣）登録第123456号 / 一級建築士 国土交通大臣登録 第123456号）
-        const hwLine = toHalfWidth(t);
+        // 建築士資格・登録番号
+        const hwLine = t;
         const mArch = hwLine.match(/[（\(]?(一級|二級|木造)[）\)]?\s*建築士\s*(?:[\(（]\s*([^\s\)）]+)\s*[\)）])?\s*(?:(国土交通大臣|大臣)|([^\s知]+)知事)?\s*登録\s*第?\s*(\d+)\s*号/);
         if (mArch) {
           const cls = mArch[1];
@@ -413,8 +444,8 @@ window.KakuninParser = (function () {
           }
         }
 
-        // 建築士事務所登録・名称（例: （一級）建築士事務所（東京都）知事登録第12345号）
-        const mOff = hwLine.match(/[（\(]?(一級|二級|木造)[）\)]?\s*建築士事務所\s*(?:[\(（]\s*([^\s\)）]+)\s*[\)）])?\s*(?:([^\s知]+)知事)?\s*登録\s*第?\s*(\d+)\s*号/);
+        // 建築士事務所登録・名称
+        const mOff = hwLine.match(/[（\(]?(一級|二級|木造)[）\)]?\s*建築士事務所\s*(?:[\(（]\s*([^\s\)）]+)\s*[\)）])?\s*(?:([^\s知]+)知事)?\s*登録\s*第?\s*([0-9A-Za-z-]+)\s*号/);
         if (mOff) {
           const oCls = mOff[1];
           const oPref = mOff[2] || mOff[3] || '';
@@ -431,12 +462,17 @@ window.KakuninParser = (function () {
           }
         }
 
-        const mComp = t.match(/(?:【?[^】\n]*?(?:建築士事務所名|事務所名|営業所名|商号|会社名)\s*】?)[：:\s　]*(.*)/);
+        const mComp = t.match(/(?:【?[^】\n]*?(?:建築士事務所名|事務所名|営業所名|商号|会社名)】?)[：:\s　]*(.*)/);
         if (mComp) {
           let cp = cleanValue(mComp[1]).replace(/(?:フリガナ|ふりがな).*$/, '').trim();
-          if (!cp || NOISE_ONLY_RE.test(cp)) {
+          // 建設業の許可行や建築士事務所登録行そのものの場合は次行を会社名として取得
+          if (!cp || NOISE_ONLY_RE.test(cp) || /^建設業の許可|建築士事務所.*登録/.test(cp)) {
             const cand = cleanValue(nextLine).trim();
-            if (cand && !NOISE_ONLY_RE.test(cand) && !/^【/.test(cand)) cp = cand;
+            if (cand && !NOISE_ONLY_RE.test(cand) && !/^【/.test(cand) && !/^建設業の許可/.test(cand)) {
+              cp = cand;
+            } else if (/^建設業の許可|建築士事務所.*登録/.test(cp)) {
+              cp = '';
+            }
           }
           if (cp && !NOISE_ONLY_RE.test(cp)) {
             if (currentSection === 'agent' && !data.agentOffice) data.agentOffice = cp;
