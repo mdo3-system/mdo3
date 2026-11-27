@@ -15,6 +15,8 @@ window.PdfBinderEngine = (function () {
 
   let cachedFontRegular = null;
   let cachedFontBold = null;
+  let cachedMinchoRegular = null;
+  let cachedMinchoBold = null;
 
   /**
    * PDF描画・抽出時の文字化け（☒豆腐）を防止するためのテキスト正規化
@@ -84,6 +86,50 @@ window.PdfBinderEngine = (function () {
       }
     }
     return { regular: cachedFontRegular, bold: cachedFontBold };
+  }
+
+  /**
+   * 明朝体TTFフォント（構造安全証明書 第四号の二様式用）をCDNから取得
+   */
+  async function loadJapaneseMinchoFonts(onProgress) {
+    if (cachedMinchoRegular && cachedMinchoBold) {
+      return { regular: cachedMinchoRegular, bold: cachedMinchoBold };
+    }
+    const regularUrls = [
+      'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bizudpmincho/BIZUDPMincho-Regular.ttf',
+      'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/shipporimincho/ShipporiMincho-Regular.ttf',
+    ];
+    const boldUrls = [
+      'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bizudpmincho/BIZUDPMincho-Bold.ttf',
+      'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/shipporimincho/ShipporiMincho-Bold.ttf',
+    ];
+
+    async function fetchFirst(urls, label) {
+      for (const url of urls) {
+        try {
+          if (onProgress) onProgress(`明朝体フォント読込中 (${label})...`);
+          const res = await fetch(url);
+          if (res.ok) {
+            const buf = await res.arrayBuffer();
+            if (buf.byteLength > 100000) return buf;
+          }
+        } catch (e) {
+          console.warn('Mincho font fetch fallback:', url, e);
+        }
+      }
+      return null;
+    }
+
+    if (!cachedMinchoRegular) {
+      cachedMinchoRegular = await fetchFirst(regularUrls, '標準');
+    }
+    if (!cachedMinchoBold) {
+      cachedMinchoBold = (await fetchFirst(boldUrls, '太字')) || cachedMinchoRegular;
+    }
+    if (!cachedMinchoRegular) {
+      return await loadJapaneseFonts(onProgress);
+    }
+    return { regular: cachedMinchoRegular, bold: cachedMinchoBold };
   }
 
   /**
@@ -988,6 +1034,7 @@ window.PdfBinderEngine = (function () {
     openPdfJs,
     extractPageLines,
     loadJapaneseFonts,
+    loadJapaneseMinchoFonts,
     inspectAttachmentPdf,
     analyzeArchitrendA4,
     matchA3ToA4,

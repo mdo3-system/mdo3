@@ -14,7 +14,7 @@
     rel="stylesheet">
   <link rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
-  <link rel="stylesheet" href="style.css?v=1.3.0">
+  <link rel="stylesheet" href="style.css?v=1.4.0">
   <link rel="stylesheet" href="seko/seko.css?v=1.0.0">
 
   <!-- PDF.js (解析・プレビュー) & pdf-lib + fontkit (軽量結合・差替・生成) -->
@@ -983,7 +983,7 @@
       <div class="info-banner">
         <span class="material-symbols-outlined">verified_user</span>
         <div>
-          <strong>第四号の二様式（第十七条の十四の二関係・Ａ４）構造計算によって建築物の安全性を確かめた旨の証明書</strong>を作成します（1ページ目本体のみ出力）。<br>
+          <strong>第四号の二様式（第十七条の十四の二関係・Ａ４）構造計算によって建築物の安全性を確かめた旨の証明書</strong>を作成します（1枚目：証明書本体／2枚目：記入注意の2ページ構成で出力）。<br>
           上部の<strong>「確認申請書PDFを読み込む」</strong>または計算書A4読込から物件・委託者・建築士情報が自動流用されます。
         </div>
       </div>
@@ -1187,7 +1187,7 @@
         <aside class="card sc-preview-panel">
           <div class="card-head space-between">
             <h3>A4 プレビュー（第四号の二様式）</h3>
-            <span class="tag tag-primary">1ページのみ出力</span>
+            <span class="tag tag-primary">2ページ出力（記入注意含む）</span>
           </div>
           <div class="policy-action-row">
             <button type="button" class="btn btn-success" id="btnScDownloadPdf">
@@ -1270,6 +1270,51 @@
                   </tr>
                   <tr><th>備考</th><td><div class="sc-remarks-cell" id="pvScRemarks"></div></td></tr>
                 </table>
+              </div>
+            </div>
+
+            <!-- 2ページ目：（記入注意） -->
+            <div class="sc-sheet sc-sheet-p2" id="scPreviewSheetP2">
+              <div class="sc-p2-notes">
+                <div class="sc-p2-row">
+                  <div class="sc-p2-label">（記入注意）1</div>
+                  <div class="sc-p2-body">構造計算を共同で行った場合においては、連名で証明してください。</div>
+                </div>
+                <div class="sc-p2-row">
+                  <div class="sc-p2-label sc-p2-num">2</div>
+                  <div class="sc-p2-body">建築物のニ以上の部分がエキスパンションジョイントその他の相互に応力を伝えない構造方法のみで接している場合にあっては、当該建築物の部分ごとにこの証明書を作成し、設計の委託者に交付してください。</div>
+                </div>
+                <div class="sc-p2-row">
+                  <div class="sc-p2-label sc-p2-num">3</div>
+                  <div class="sc-p2-body">「建築物の区分」の欄は、該当するものの番号を○で囲んでください。</div>
+                </div>
+                <div class="sc-p2-row">
+                  <div class="sc-p2-label sc-p2-num">4</div>
+                  <div class="sc-p2-body">「別添の構造計算書に係る構造計算の種類」の欄は、該当するものの番号を○で囲んでください。「６ その他」に該当する場合は、具体的な構造計算の方法を併せて記入してください。</div>
+                </div>
+                <div class="sc-p2-row">
+                  <div class="sc-p2-label sc-p2-num">5</div>
+                  <div class="sc-p2-body">「別添の構造計算書に係る構造計算の方法」の欄は「別添の構造計算書に係る構造計算の種類」の欄で１又は６のいずれかを選択した場合は記入する必要はありません。</div>
+                </div>
+                <div class="sc-p2-row">
+                  <div class="sc-p2-label sc-p2-num">6</div>
+                  <div class="sc-p2-body">「当該構造計算に用いたプログラム」の欄は、プログラムを用いて構造計算を行った場合に記入してください。複数のプログラムを用いた場合は、すべてのプログラムについて記入してください。</div>
+                </div>
+                <div class="sc-p2-row">
+                  <div class="sc-p2-label sc-p2-num">7</div>
+                  <div class="sc-p2-body">
+                    次の①から③までに掲げる場合に該当する場合は、「備考」の欄に、それぞれ当該①から③までに定める事項を記入してください。
+                    <div class="sc-p2-sub">
+                      <div class="sc-p2-sub-row"><span>①</span><span>この証明書に係る建築物の部分について構造計算によりその安全性を確かめた場合 その旨及び当該部分</span></div>
+                      <div class="sc-p2-sub-row"><span>②</span><span>この証明書に係る建築物の部分について他に構造計算によりその安全性を確かめた建築士がいる場合 その旨及び当該部分</span></div>
+                      <div class="sc-p2-sub-row"><span>③</span><span>この証明書に係る建築物が法第６８条の１０第１項の認定を受けた型式に適合する建築物の部分を有する場合 その旨及び当該部分</span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="sc-p2-row">
+                  <div class="sc-p2-label sc-p2-num">8</div>
+                  <div class="sc-p2-body">7②の場合にあっては、当該建築士が交付した構造計算により安全性を確かめた旨の証明書及びそれに添付された構造計算書を、この証明書に添えてください。</div>
+                </div>
               </div>
             </div>
           </div>
@@ -2443,9 +2488,9 @@
   </div><!-- /#modePaneSeko -->
 
   <script src="cover-renderer.js?v=1.1.2"></script>
-  <script src="pdf-engine.js?v=1.3.5"></script>
+  <script src="pdf-engine.js?v=1.3.6"></script>
   <script src="kakunin-parser.js?v=1.2.0"></script>
-  <script src="safety-cert.js?v=1.3.0"></script>
+  <script src="safety-cert.js?v=1.3.1"></script>
   <script src="seko/defaultData.js?v=4.2"></script>
   <script src="seko/StorageService.js?v=4.2"></script>
   <script src="seko/PositionCalculator.js?v=4.2"></script>

@@ -1496,7 +1496,38 @@ body {
   overflow: auto;
   max-height: 82vh;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.sc-p2-notes {
+  padding: 8mm 4mm;
+  font-size: 9.5pt;
+  line-height: 1.75;
+}
+.sc-p2-row {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 6px;
+}
+.sc-p2-label {
+  width: 78px;
+  flex-shrink: 0;
+}
+.sc-p2-label.sc-p2-num {
+  padding-left: 60px;
+}
+.sc-p2-body {
+  flex: 1;
+}
+.sc-p2-sub {
+  margin-top: 4px;
+  padding-left: 16px;
+}
+.sc-p2-sub-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
 }
 .sc-sheet {
   width: 210mm;

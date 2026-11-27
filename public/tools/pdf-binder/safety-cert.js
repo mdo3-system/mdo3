@@ -388,9 +388,13 @@ window.SafetyCertTool = (function () {
       }
 
       const { PDFDocument, rgb } = window.PDFLib;
-      const fonts = await window.PdfBinderEngine.loadJapaneseFonts((msg) => {
-        if (btn) btn.innerHTML = `<span>⏳ ${msg}</span>`;
-      });
+      const fonts = await (window.PdfBinderEngine.loadJapaneseMinchoFonts
+        ? window.PdfBinderEngine.loadJapaneseMinchoFonts((msg) => {
+            if (btn) btn.innerHTML = `<span>⏳ ${msg}</span>`;
+          })
+        : window.PdfBinderEngine.loadJapaneseFonts((msg) => {
+            if (btn) btn.innerHTML = `<span>⏳ ${msg}</span>`;
+          }));
 
       const pdfDoc = await PDFDocument.create();
       pdfDoc.registerFontkit(window.fontkit);
@@ -404,19 +408,9 @@ window.SafetyCertTool = (function () {
       const s = collectState();
 
       const normTxt = (t) =>
-        window.PdfBinderEngine && typeof window.PdfBinderEngine.normalizePdfText === 'function'
-          ? window.PdfBinderEngine.normalizePdfText(t)
-          : String(t == null ? '' : t)
-              .replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uF900-\uFAFF]/g, (ch) => ch.normalize('NFKC'))
-              .replace(/\u33A1/g, 'm\u00B2')
-              .replace(/\u33A5/g, 'm\u00B3')
-              .replace(/\u339C/g, 'mm')
-              .replace(/\u339D/g, 'cm')
-              .replace(/\u339E/g, 'km')
-              .replace(/\u338F/g, 'kg')
-              .replace(/\u3231/g, '(株)')
-              .replace(/\u3232/g, '(有)')
-              .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
+        String(t == null ? '' : t)
+          .replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uF900-\uFAFF]/g, (ch) => ch.normalize('NFKC'))
+          .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
 
       const drawTxt = (text, x, y, size = 9.5, useBold = false) => {
         const clean = normTxt(text);
@@ -601,6 +595,110 @@ window.SafetyCertTool = (function () {
           page.drawLine({ start: { x: L, y: curY }, end: { x: R, y: curY }, thickness: 0.7, color: black });
         }
       });
+
+      // 2ページ目：（記入注意）
+      const page2 = pdfDoc.addPage([W, H]);
+      const drawTxt2 = (text, x, y, size = 9.5) => {
+        const clean = normTxt(text);
+        if (!clean) return;
+        page2.drawText(clean, { x, y, size, font, color: black });
+      };
+      const notesP2 = [
+        { num: '（記入注意）1', lines: ['構造計算を共同で行った場合においては、連名で証明してください。'], indent: 150, gapAfter: 6 },
+        {
+          num: '2',
+          lines: [
+            '建築物のニ以上の部分がエキスパンションジョイントその他の相互に応力を伝えない構造',
+            '方法のみで接している場合にあっては、当該建築物の部分ごとにこの証明書を作成し、設',
+            '計の委託者に交付してください。',
+          ],
+          indent: 150,
+          gapAfter: 6,
+        },
+        { num: '3', lines: ['「建築物の区分」の欄は、該当するものの番号を○で囲んでください。'], indent: 150, gapAfter: 6 },
+        {
+          num: '4',
+          lines: [
+            '「別添の構造計算書に係る構造計算の種類」の欄は、該当するものの番号を○で囲んでく',
+            'ださい。「６ その他」に該当する場合は、具体的な構造計算の方法を併せて記入してくだ',
+            'さい。',
+          ],
+          indent: 150,
+          gapAfter: 6,
+        },
+        {
+          num: '5',
+          lines: [
+            '「別添の構造計算書に係る構造計算の方法」の欄は「別添の構造計算書に係る構造計算の',
+            '種類」の欄で１又は６のいずれかを選択した場合は記入する必要はありません。',
+          ],
+          indent: 150,
+          gapAfter: 6,
+        },
+        {
+          num: '6',
+          lines: [
+            '「当該構造計算に用いたプログラム」の欄は、プログラムを用いて構造計算を行った場合',
+            'に記入してください。複数のプログラムを用いた場合は、すべてのプログラムについて記',
+            '入してください。',
+          ],
+          indent: 150,
+          gapAfter: 6,
+        },
+        {
+          num: '7',
+          lines: [
+            '次の①から③までに掲げる場合に該当する場合は、「備考」の欄に、それぞれ当該①から③',
+            'までに定める事項を記入してください。',
+          ],
+          indent: 150,
+          gapAfter: 4,
+        },
+        {
+          num: '①',
+          numX: 168,
+          lines: ['この証明書に係る建築物の部分について構造計算によりその安全性を確かめた', '場合 その旨及び当該部分'],
+          indent: 186,
+          gapAfter: 4,
+        },
+        {
+          num: '②',
+          numX: 168,
+          lines: ['この証明書に係る建築物の部分について他に構造計算によりその安全性を確か', 'めた建築士がいる場合 その旨及び当該部分'],
+          indent: 186,
+          gapAfter: 4,
+        },
+        {
+          num: '③',
+          numX: 168,
+          lines: ['この証明書に係る建築物が法第６８条の１０第１項の認定を受けた型式に適合', 'する建築物の部分を有する場合 その旨及び当該部分'],
+          indent: 186,
+          gapAfter: 6,
+        },
+        {
+          num: '8',
+          lines: [
+            '7②の場合にあっては、当該建築士が交付した構造計算により安全性を確かめた旨の証明書',
+            '及びそれに添付された構造計算書を、この証明書に添えてください。',
+          ],
+          indent: 150,
+          gapAfter: 6,
+        },
+      ];
+
+      let y2 = H - 72;
+      for (const item of notesP2) {
+        if (item.num.startsWith('（記入注意）')) {
+          drawTxt2('（記入注意）1', 76, y2, 9.5);
+        } else {
+          drawTxt2(item.num, item.numX || 134, y2, 9.5);
+        }
+        for (let li = 0; li < item.lines.length; li++) {
+          drawTxt2(item.lines[li], item.indent, y2, 9.5);
+          y2 -= 17;
+        }
+        y2 -= item.gapAfter;
+      }
 
       const pdfBytes = await pdfDoc.save({ useObjectStreams: true });
       const blob = new Blob([pdfBytes], { type: 'application/pdf' });
