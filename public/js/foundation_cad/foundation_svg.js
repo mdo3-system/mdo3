@@ -376,7 +376,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
 
   const yTopShort = ySlabTop + 35 + rShort;
   const yTopLong = yTopShort + rShort + rLong + 3;
-  const yBotShort = ySlabBot - 60 + rShort;
+  // スラブ下端スペーサーブロック60mmの上に配筋（短辺下端=60mm・長辺はその上）
+  const yBotShort = ySlabBot - 60 - rShort;
   const yBotLong = yBotShort - (rShort + rLong + 3);
 
   const hoopCover = 35;
@@ -394,7 +395,7 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const stSlopeStartX = Math.max(xBaseEnd - shiftX, xStemCenter + 10);
   const stSlopeStartXL = Math.min(xBaseStart + shiftX, xStemCenter - 10);
 
-  const stTargetTopY = yTopLong;
+  const stTargetTopY = isDoubleSlab ? yTopLong : yBotLong;
   const dyRebar = stY_bot - stTargetTopY;
   const stSlopeEndX = stSlopeStartX + dyRebar * (dxHaunch / (deltaH || 1));
   const stSlopeEndXL = stSlopeStartXL - dyRebar * (dxHaunch / (deltaH || 1));
@@ -678,33 +679,41 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const stRefX = isDoubleStem ? hoopL : (xStemCenter - 10);
 
   if (isFG1) {
-    // 長辺横筋を梁内のスターラップ位置(stRefX)まで配する
-    line(stRefX, yTopLong, xBreak, yTopLong, "#ef4444", 2.2);
+    // 長辺横筋を梁内のスターラップ位置(stRefX)まで配する（シングル配筋時は下端基準70mm）
     if (isDoubleSlab) {
+      line(stRefX, yTopLong, xBreak, yTopLong, "#ef4444", 2.2);
+      line(stRefX, yBotLong, xBreak, yBotLong, "#ef4444", 2.2);
+    } else {
       line(stRefX, yBotLong, xBreak, yBotLong, "#ef4444", 2.2);
     }
 
-    // 短辺点筋もスターラップ近傍からスラブ全域へ配する
+    // 短辺点筋もスターラップ近傍からスラブ全域へ配する（シングル配筋時は下端基準60mm）
     const startShortX = isDoubleStem ? (hoopR + 25) : (stRefX + 35);
     let px = startShortX;
     while (px < xBreak - 20) {
-      circle(px, yTopShort, rShort);
       if (isDoubleSlab) {
+        circle(px, yTopShort, rShort);
+        circle(px, yBotShort, rShort);
+      } else {
         circle(px, yBotShort, rShort);
       }
       px += sPitch;
     }
 
   } else {
-    line(xBreakL, yTopLong, xBreakR, yTopLong, "#ef4444", 2.2);
     if (isDoubleSlab) {
+      line(xBreakL, yTopLong, xBreakR, yTopLong, "#ef4444", 2.2);
+      line(xBreakL, yBotLong, xBreakR, yBotLong, "#ef4444", 2.2);
+    } else {
       line(xBreakL, yBotLong, xBreakR, yBotLong, "#ef4444", 2.2);
     }
 
     let px = xBreakL + 25;
     while (px < xBreakR - 20) {
-      circle(px, yTopShort, rShort);
       if (isDoubleSlab) {
+        circle(px, yTopShort, rShort);
+        circle(px, yBotShort, rShort);
+      } else {
         circle(px, yBotShort, rShort);
       }
       px += sPitch;

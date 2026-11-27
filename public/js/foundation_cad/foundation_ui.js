@@ -4,8 +4,8 @@
  */
 
 import { foundationState } from './foundation_state.js?v=20261117_v4';
-import { renderFoundationSvg } from './foundation_svg.js?v=20261117_v4';
-import { generateAllBeamsDxf } from './foundation_dxf.js?v=20261117_v4';
+import { renderFoundationSvg } from './foundation_svg.js?v=20261127_v6';
+import { generateAllBeamsDxf } from './foundation_dxf.js?v=20261127_v6';
 
 export class FoundationCadUI {
   constructor() {

@@ -508,7 +508,8 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
 
     const yTopShort = ySlabTop - 35 - rShort;
     const yTopLong = yTopShort - (rShort + rLong + 3);
-    const yBotShort = ySlabBot + 60 - rShort;
+    // スラブ下端スペーサーブロック60mmの上に配筋（短辺下端=60mm・長辺はその上）
+    const yBotShort = ySlabBot + 60 + rShort;
     const yBotLong = yBotShort + (rShort + rLong + 3);
 
     const hyp = Math.hypot(dxHaunch, deltaH) || 1;
@@ -519,7 +520,7 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     const stSlopeStartX = Math.max(xBaseEnd - shiftX, xStemCenter + 10);
     const stSlopeStartXL = Math.min(xBaseStart + shiftX, xStemCenter - 10);
 
-    const stTargetTopY = yTopLong;
+    const stTargetTopY = isDoubleSlab ? yTopLong : yBotLong;
     const dyRebar = stTargetTopY - stY_bot;
     const stSlopeEndX = stSlopeStartX + dyRebar * (dxHaunch / (deltaH || 1));
     const stSlopeEndXL = stSlopeStartXL - dyRebar * (dxHaunch / (deltaH || 1));
@@ -749,28 +750,40 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     const stRefX = isDoubleStem ? hoopL : (xStemCenter - 10);
 
     if (isFG1) {
-      // スラブ横筋をスターラップ位置(stRefX)までしっかり伸ばす
-      dxf += dLine(stRefX, yTopLong, xBreak, yTopLong, "REBAR");
+      // スラブ横筋をスターラップ位置(stRefX)までしっかり伸ばす（シングル配筋時は下端基準70mm）
       if (isDoubleSlab) {
+        dxf += dLine(stRefX, yTopLong, xBreak, yTopLong, "REBAR");
+        dxf += dLine(stRefX, yBotLong, xBreak, yBotLong, "REBAR");
+      } else {
         dxf += dLine(stRefX, yBotLong, xBreak, yBotLong, "REBAR");
       }
-      // スラブ短辺点筋もスターラップ近傍から配置する
+      // スラブ短辺点筋もスターラップ近傍から配置する（シングル配筋時は下端基準60mm）
       const startShortX = isDoubleStem ? (hoopR + 25) : (stRefX + 35);
       let spx = startShortX;
       while (spx < xBreak - 20) {
-        dxf += dCircle(spx, yTopShort, rShort, "REBAR");
-        if (isDoubleSlab) dxf += dCircle(spx, yBotShort, rShort, "REBAR");
+        if (isDoubleSlab) {
+          dxf += dCircle(spx, yTopShort, rShort, "REBAR");
+          dxf += dCircle(spx, yBotShort, rShort, "REBAR");
+        } else {
+          dxf += dCircle(spx, yBotShort, rShort, "REBAR");
+        }
         spx += sPitch;
       }
     } else {
-      dxf += dLine(xBreakL, yTopLong, xBreakR, yTopLong, "REBAR");
       if (isDoubleSlab) {
+        dxf += dLine(xBreakL, yTopLong, xBreakR, yTopLong, "REBAR");
+        dxf += dLine(xBreakL, yBotLong, xBreakR, yBotLong, "REBAR");
+      } else {
         dxf += dLine(xBreakL, yBotLong, xBreakR, yBotLong, "REBAR");
       }
       let spx = xBreakL + 25;
       while (spx < xBreakR - 20) {
-        dxf += dCircle(spx, yTopShort, rShort, "REBAR");
-        if (isDoubleSlab) dxf += dCircle(spx, yBotShort, rShort, "REBAR");
+        if (isDoubleSlab) {
+          dxf += dCircle(spx, yTopShort, rShort, "REBAR");
+          dxf += dCircle(spx, yBotShort, rShort, "REBAR");
+        } else {
+          dxf += dCircle(spx, yBotShort, rShort, "REBAR");
+        }
         spx += sPitch;
       }
     }
