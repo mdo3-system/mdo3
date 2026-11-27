@@ -168,25 +168,50 @@ export class FoundationCadUI {
         foundationState.updateAvgGlParam('show', e.target.checked);
       };
     }
-    onInput('avgGlDiff', (val) => {
-      const num = parseInt(val, 10);
-      const txt = document.getElementById('txtAvgGlDiff');
-      if (txt) txt.textContent = (num >= 0 ? '+' : '') + num + ' mm';
+    // スライダー＋1mm数値入力の双方向バインドヘルパー
+    const bindRangeAndNumber = (rangeId, numId, min, max, onApply) => {
+      const rangeEl = document.getElementById(rangeId);
+      const numEl = document.getElementById(numId);
+      if (rangeEl) {
+        rangeEl.oninput = (e) => {
+          const num = parseInt(e.target.value, 10);
+          if (!isNaN(num)) {
+            if (numEl) numEl.value = num;
+            onApply(num);
+          }
+        };
+      }
+      if (numEl) {
+        numEl.oninput = (e) => {
+          const raw = e.target.value.trim();
+          if (raw === '' || raw === '-') return;
+          const num = parseInt(raw, 10);
+          if (!isNaN(num) && num >= min && num <= max) {
+            if (rangeEl) rangeEl.value = num;
+            onApply(num);
+          }
+        };
+        numEl.onchange = (e) => {
+          let num = parseInt(e.target.value, 10);
+          if (isNaN(num)) num = parseInt(rangeEl ? rangeEl.value : min, 10) || min;
+          num = Math.max(min, Math.min(max, num));
+          numEl.value = num;
+          if (rangeEl) rangeEl.value = num;
+          onApply(num);
+        };
+      }
+    };
+
+    bindRangeAndNumber('avgGlDiff', 'avgGlDiffNum', -600, 600, (num) => {
       foundationState.updateAvgGlParam('diff', num);
     });
 
     // 3. 躯体寸法
-    onInput('aboveGl', (val) => {
-      const num = parseInt(val, 10);
-      const txt = document.getElementById('txtAboveGl');
-      if (txt) txt.textContent = num + ' mm';
+    bindRangeAndNumber('aboveGl', 'aboveGlNum', 0, 1500, (num) => {
       foundationState.updateCurrentBeamParam('aboveGl', num);
     });
 
-    onInput('embedH', (val) => {
-      const num = parseInt(val, 10);
-      const txt = document.getElementById('txtEmbed');
-      if (txt) txt.textContent = num + ' mm';
+    bindRangeAndNumber('embedH', 'embedHNum', 50, 1500, (num) => {
       foundationState.updateCurrentBeamParam('embedH', num);
     });
 
@@ -492,7 +517,9 @@ export class FoundationCadUI {
     b.slabArrangement = this.updateSlabArrangementUI(b.slabT, b.slabArrangement || 'double');
 
     this.setVal('aboveGl', b.aboveGl !== undefined ? b.aboveGl : 400);
+    this.setVal('aboveGlNum', b.aboveGl !== undefined ? b.aboveGl : 400);
     this.setVal('embedH', b.embedH !== undefined ? b.embedH : 500);
+    this.setVal('embedHNum', b.embedH !== undefined ? b.embedH : 500);
     this.setVal('glToSlab', b.glToSlab !== undefined ? b.glToSlab : 50);
     this.setVal('levelerT', b.levelerT !== undefined ? b.levelerT : 10);
     this.setVal('centerLinePos', b.centerLinePos || 'stemCenter');
@@ -513,8 +540,7 @@ export class FoundationCadUI {
     const chk = document.getElementById('chkShowAvgGl');
     if (chk) chk.checked = foundationState.avgGlConfig.show;
     this.setVal('avgGlDiff', foundationState.avgGlConfig.diff);
-    const txtDiff = document.getElementById('txtAvgGlDiff');
-    if (txtDiff) txtDiff.textContent = (foundationState.avgGlConfig.diff >= 0 ? '+' : '') + foundationState.avgGlConfig.diff + ' mm';
+    this.setVal('avgGlDiffNum', foundationState.avgGlConfig.diff);
 
     const chkSut = document.getElementById('chkShowSutecon');
     if (chkSut) chkSut.checked = b.showSutecon !== false;
@@ -543,8 +569,6 @@ export class FoundationCadUI {
       if (el) el.textContent = str;
     };
     setTxt('lblConcD', concD);
-    setTxt('txtAboveGl', aboveGl + ' mm');
-    setTxt('txtEmbed', embedH + ' mm');
     setTxt('txtGlToSlab', '+' + (b.glToSlab || 50) + ' mm');
     setTxt('txtLeveler', (b.levelerT || 10) + ' mm');
     setTxt('txtSlabT', (b.slabT || 180) + ' mm');
