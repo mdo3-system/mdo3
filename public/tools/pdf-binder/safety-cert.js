@@ -197,7 +197,7 @@ window.SafetyCertTool = (function () {
     set('scAddress', data.address);
 
     if (data.projectName && data.usage) {
-      set('scNameAndUsage', `${data.projectName}（${data.usage}）`);
+      set('scNameAndUsage', `${data.projectName}　${data.usage}`);
     } else if (data.projectName || data.usage) {
       set('scNameAndUsage', data.projectName || data.usage);
     }
@@ -207,7 +207,10 @@ window.SafetyCertTool = (function () {
     set('scMaxHeight', data.maxHeight);
     set('scEavesHeight', data.eavesHeight);
     set('scFloorsAbove', data.storiesAbove);
-    set('scFloorsBelow', data.storiesBelow || '0');
+    if ($('scFloorsBelow')) {
+      const sb = String(data.storiesBelow || '').trim();
+      $('scFloorsBelow').value = sb && sb !== '0' ? sb : '';
+    }
 
     if (data.structure) {
       set('scStructureMain', data.structure.replace(/造$/, ''));
@@ -322,16 +325,15 @@ window.SafetyCertTool = (function () {
     saveDraft();
     const setText = (id, val) => { const el = $(id); if (el) el.textContent = val; };
 
-    setText('pvScDate', `${s.dateEra} ${s.dateYear || '  '} 年 ${s.dateMonth || '  '} 月 ${s.dateDay || '  '} 日`);
+    setText('pvScDate', `${s.dateEra}　${s.dateYear || '  '}　年　${s.dateMonth || '  '}　月　${s.dateDay || '  '}　日`);
     setText('pvScArchClass', s.archClass);
     setText('pvScArchPref', s.archPref);
     setText('pvScArchNum', s.archNum);
-    setText('pvScArchAddr', s.archAddr);
     setText('pvScArchName', s.archName);
     setText('pvScOfficeClass', s.officeClass);
     setText('pvScOfficePref', s.officePref);
     setText('pvScOfficeNum', s.officeNum);
-    setText('pvScOfficeName', s.officeName ? `（${s.officeName}）` : '');
+    setText('pvScOfficeName', s.officeName);
     setText('pvScOfficeAddr', s.officeAddr);
     setText('pvScOfficeTel', s.officeTel);
     setText('pvScOwnerName', s.ownerName);
@@ -344,6 +346,10 @@ window.SafetyCertTool = (function () {
     setText('pvScEavesHeight', s.eavesHeight);
     setText('pvScFloorsAbove', s.floorsAbove);
     setText('pvScFloorsBelow', s.floorsBelow);
+    const belowWrap = $('pvScFloorsBelowWrap');
+    if (belowWrap) {
+      belowWrap.style.display = s.floorsBelow && s.floorsBelow !== '0' ? '' : 'none';
+    }
     setText('pvScStructMain', s.structureMain);
     setText('pvScStructSub', s.structureSub);
 
@@ -363,8 +369,8 @@ window.SafetyCertTool = (function () {
     }
 
     setText('pvScProgName', s.progName);
-    setText('pvScProgCertYes', s.progCert === '有' ? '☑有' : '□有');
-    setText('pvScProgCertNo', s.progCert === '無' ? '☑無' : '□無');
+    setText('pvScProgCertYes', s.progCert === '有' ? '■有' : '□有');
+    setText('pvScProgCertNo', s.progCert === '無' ? '■無' : '□無');
     setText('pvScProgCertNoTxt', s.progCertNo);
     setText('pvScRemarks', s.remarks);
   }
@@ -431,86 +437,103 @@ window.SafetyCertTool = (function () {
         }
       };
 
-      // 様式番号ヘッダ
-      drawTxt('第四号の二書式（第十七条の十四の二関係）（Ａ４）', 52, H - 52, 9.5);
+      const L = 58;
+      const R = W - 58;
+      const B = 56;
 
-      // 外枠
-      const L = 52;
-      const R = W - 52;
-      const T = H - 64;
-      const B = 48;
-      page.drawRectangle({ x: L, y: B, width: R - L, height: T - B, borderColor: black, borderWidth: 1.2 });
+      // 様式番号ヘッダ（枠外）
+      drawTxt('第四号の二様式（第十七条の十四の二関係）（Ａ４）', L, H - 56, 9.0);
 
-      // タイトル
-      const title = '構造計算によつて建築物の安全性を確かめた旨の証明書';
-      const tw = fontBold.widthOfTextAtSize(title, 11.5);
-      drawTxt(title, (W - tw) / 2, T - 22, 11.5, true);
+      // タイトル（中央・太字・枠外）
+      const title = '構造計算によって建築物の安全性を確かめた旨の証明書';
+      const tw = fontBold.widthOfTextAtSize(title, 12.0);
+      drawTxt(title, (W - tw) / 2, H - 90, 12.0, true);
 
-      drawTxt('建築士法第20条第2項の規定により、別添の構造計算書によつて下記の建築物の安全性を確かめ', L + 14, T - 44, 9.0);
-      drawTxt('たことを証明します。', L + 14, T - 58, 9.0);
+      // リード文（枠外・左揃え）
+      drawTxt('建築士法第２０条第２項の規定により、別添の構造計算書によって下記の建築物の安全性を確かめたこと', L, H - 122, 9.0);
+      drawTxt('を証明します。', L, H - 138, 9.0);
 
-      // 日付・建築士・事務所欄
-      drawTxt(`${s.dateEra}　${s.dateYear || '  '}　年　${s.dateMonth || '  '}　月　${s.dateDay || '  '}　日`, 365, T - 76, 9.0);
-      drawTxt(`（ ${s.archClass} ）建築士　（ ${s.archPref} ）登録第　${s.archNum}　号`, 245, T - 93, 9.0);
-      drawTxt(`住所　${s.archAddr}`, 275, T - 109, 8.8);
-      drawTxt(`氏名　${s.archName}`, 275, T - 125, 9.2);
+      // 日付・建築士・建築士事務所欄（設計者の住所は非記載・名称は独立行・電話末に「番」）
+      const dateStr = `${s.dateEra}　${s.dateYear || '  '}　年　${s.dateMonth || '  '}　月　${s.dateDay || '  '}　日`;
+      const dateW = font.widthOfTextAtSize(normTxt(dateStr), 9.0);
+      drawTxt(dateStr, R - dateW, H - 158, 9.0);
 
-      drawTxt(`（ ${s.officeClass} ）建築士事務所　（ ${s.officePref} ）知事登録第　${s.officeNum}　号`, 218, T - 142, 8.8);
-      drawTxt(`所在地　${s.officeAddr}`, 275, T - 157, 8.5);
-      if (s.officeName) drawTxt(`事務所名　${s.officeName}`, 275, T - 171, 8.5);
-      drawTxt(`電話　${s.officeTel}`, 340, T - 185, 8.8);
+      const sigX = L + 160;
+      drawTxt(`（${s.archClass}）建築士　　　（${s.archPref}）登録第　${s.archNum}　号`, sigX, H - 176, 9.0);
+      drawTxt(`氏　名　　${s.archName}`, sigX + 16, H - 193, 9.0);
 
-      drawTxt(`委託者　${s.ownerName}　　殿`, L + 18, T - 203, 9.5);
+      drawTxt(`（${s.officeClass}）建築士事務所（${s.officePref}）知事登録第　${s.officeNum}　号`, sigX, H - 210, 9.0);
+      drawTxt(`名　称　　${s.officeName}`, sigX + 16, H - 227, 9.0);
+      drawTxt(`所在地　　${s.officeAddr}`, sigX + 16, H - 244, 8.8);
 
-      // 表領域
-      const tblTop = T - 214;
-      const colSplit = L + 115;
+      const telStr = `電話　${s.officeTel}　番`;
+      const telW = font.widthOfTextAtSize(normTxt(telStr), 9.0);
+      drawTxt(telStr, R - telW, H - 262, 9.0);
+
+      // 委託者行（表の直上・枠外）
+      drawTxt(`（委託者）${s.ownerName}　　　殿`, L, H - 292, 9.2);
+
+      // 表領域（表のみ外枠あり）
+      const tblTop = H - 300;
+      const colSplit = L + 112;
+      const hasBelow = Boolean(s.floorsBelow && s.floorsBelow !== '0');
       const rows = [
-        { h: 28, label: ['建築物の所在地'], draw: (yTop) => drawTxt(s.address, colSplit + 10, yTop - 18, 9.5) },
-        { h: 32, label: ['建築物の名称及び', '用途'], draw: (yTop) => drawTxt(s.nameAndUsage, colSplit + 10, yTop - 20, 9.5) },
-        { h: 24, label: ['建築面積'], draw: (yTop) => { drawTxt(s.buildArea, colSplit + 100, yTop - 16, 9.5); drawTxt('㎡', colSplit + 190, yTop - 16, 9.5); } },
-        { h: 24, label: ['延べ面積'], draw: (yTop) => { drawTxt(s.totalArea, colSplit + 100, yTop - 16, 9.5); drawTxt('㎡', colSplit + 190, yTop - 16, 9.5); } },
+        { h: 24, label: ['建築物の所在地'], draw: (yTop) => drawTxt(s.address, colSplit + 10, yTop - 16, 9.0) },
+        { h: 24, label: ['建築物の名称及び用途'], draw: (yTop) => drawTxt(s.nameAndUsage, colSplit + 10, yTop - 16, 9.0) },
+        { h: 24, label: ['建築面積'], draw: (yTop) => { drawTxt(s.buildArea, colSplit + 96, yTop - 16, 9.0); drawTxt('㎡', colSplit + 190, yTop - 16, 9.0); } },
+        { h: 24, label: ['延べ面積'], draw: (yTop) => { drawTxt(s.totalArea, colSplit + 96, yTop - 16, 9.0); drawTxt('㎡', colSplit + 190, yTop - 16, 9.0); } },
         {
-          h: 34,
+          h: 42,
           label: ['高さ'],
           draw: (yTop) => {
-            drawTxt(`１　最高の高さ　　　${s.maxHeight}　ｍ`, colSplit + 10, yTop - 13, 9.0);
-            drawTxt(`２　最高の軒の高さ　${s.eavesHeight}　ｍ`, colSplit + 10, yTop - 27, 9.0);
+            drawTxt('１　最高の高さ', colSplit + 10, yTop - 14, 8.8);
+            drawTxt(s.maxHeight, colSplit + 126, yTop - 14, 8.8);
+            drawTxt('m', colSplit + 190, yTop - 14, 8.8);
+            page.drawLine({ start: { x: colSplit, y: yTop - 21 }, end: { x: R, y: yTop - 21 }, thickness: 0.6, color: black });
+            drawTxt('２　最高の軒の高さ', colSplit + 10, yTop - 35, 8.8);
+            drawTxt(s.eavesHeight, colSplit + 126, yTop - 35, 8.8);
+            drawTxt('m', colSplit + 190, yTop - 35, 8.8);
           },
         },
         {
           h: 24,
           label: ['階数'],
-          draw: (yTop) => drawTxt(`地上　${s.floorsAbove}　階　　　地下　${s.floorsBelow || '0'}　階`, colSplit + 10, yTop - 16, 9.5),
+          draw: (yTop) =>
+            drawTxt(
+              hasBelow ? `地上　　${s.floorsAbove}　　階　　　地下　${s.floorsBelow}　階` : `地上　　${s.floorsAbove}　　階`,
+              colSplit + 10,
+              yTop - 16,
+              9.0
+            ),
         },
         {
           h: 24,
           label: ['構造'],
-          draw: (yTop) => drawTxt(`${s.structureMain}　造　　　一部　${s.structureSub}　造`, colSplit + 10, yTop - 16, 9.5),
+          draw: (yTop) => drawTxt(`　　${s.structureMain}　造　　　一部　　${s.structureSub}　　造`, colSplit + 24, yTop - 16, 9.0),
         },
         {
-          h: 66,
+          h: 62,
           label: ['建築物の区分'],
           draw: (yTop) => {
             const opts = [
-              ['1', '建築基準法（以下「法」という。）第20条第1号に掲げる建築物'],
-              ['2', '法第20条第2号に掲げる建築物'],
-              ['3', '法第20条第3号に掲げる建築物'],
-              ['4', '法第20条第4号に掲げる建築物'],
+              ['1', '建築基準法（以下「法」という。）第20条第1項第1号に掲げる建築物'],
+              ['2', '法第20条第1項第2号に掲げる建築物'],
+              ['3', '法第20条第1項第3号に掲げる建築物'],
+              ['4', '法第20条第1項第4号に掲げる建築物'],
             ];
             opts.forEach(([n, txt], idx) => {
-              const yy = yTop - 14 - idx * 14.5;
-              drawCircleNum(n, colSplit + 10, yy, 8.6, s.buildingClass === n);
-              drawTxt(txt, colSplit + 24, yy, 8.6);
+              const yy = yTop - 14 - idx * 14.0;
+              drawCircleNum(n, colSplit + 10, yy, 8.5, s.buildingClass === n);
+              drawTxt(txt, colSplit + 24, yy, 8.5);
             });
           },
         },
         {
           h: 96,
-          label: ['別添の構造計算書', 'に係る構造計算の', '種類'],
+          label: ['別添の構造計算書に係', 'る構造計算の種類'],
           draw: (yTop) => {
             const opts = [
-              ['1', '建築基準法施行令（以下「令」という。）第81条第1項に定める基準に従つた構造計算'],
+              ['1', '建築基準法施行令（以下、「令」という。）第81条第1項に定める基準に従った構造計算'],
               ['2', '令第81条第2項第1号イに規定する構造計算'],
               ['3', '令第81条第2項第1号ロに規定する構造計算'],
               ['4', '令第81条第2項第2号イに規定する構造計算'],
@@ -518,35 +541,35 @@ window.SafetyCertTool = (function () {
               ['6', `その他（ ${s.calcTypeOther} ）`],
             ];
             opts.forEach(([n, txt], idx) => {
-              const yy = yTop - 14 - idx * 14.5;
-              drawCircleNum(n, colSplit + 10, yy, 8.3, s.calcType === n);
-              drawTxt(txt, colSplit + 24, yy, 8.3);
+              const yy = yTop - 14 - idx * 14.2;
+              drawCircleNum(n, colSplit + 10, yy, 8.2, s.calcType === n);
+              drawTxt(txt, colSplit + 24, yy, 8.2);
             });
           },
         },
         {
-          h: 36,
-          label: ['別添の構造計算書', 'に係る構造計算の', '方法'],
+          h: 34,
+          label: ['別添の構造計算書に係', 'る構造計算の方法'],
           draw: (yTop) => {
-            drawCircleNum('1', colSplit + 10, yTop - 14, 8.6, s.calcMethod === '1');
-            drawTxt('国土交通大臣が定めた方法によるもの', colSplit + 24, yTop - 14, 8.6);
-            drawCircleNum('2', colSplit + 10, yTop - 28, 8.6, s.calcMethod === '2');
-            drawTxt('国土交通大臣の認定を受けたプログラムによるもの', colSplit + 24, yTop - 28, 8.6);
+            drawCircleNum('1', colSplit + 10, yTop - 13, 8.5, s.calcMethod === '1');
+            drawTxt('国土交通大臣が定めた方法によるもの', colSplit + 24, yTop - 13, 8.5);
+            drawCircleNum('2', colSplit + 10, yTop - 27, 8.5, s.calcMethod === '2');
+            drawTxt('国土交通大臣の認定を受けたプログラムによるもの', colSplit + 24, yTop - 27, 8.5);
           },
         },
         {
-          h: 48,
-          label: ['当該構造計算に用', 'いたプログラム'],
+          h: 46,
+          label: ['当該構造計算に用いた', 'プログラム'],
           draw: (yTop) => {
-            drawTxt(`１　名称　（ ${s.progName} ）`, colSplit + 10, yTop - 14, 8.6);
+            drawTxt(`１　名称　　　　　　（ ${s.progName} ）`, colSplit + 10, yTop - 13, 8.5);
             const yesBox = s.progCert === '有' ? '■有' : '□有';
             const noBox = s.progCert === '無' ? '■無' : '□無';
-            drawTxt(`２　国土交通大臣の認定　　${yesBox}　　${noBox}`, colSplit + 10, yTop - 28, 8.6);
-            drawTxt(`３　認定番号　（ ${s.progCertNo} ）`, colSplit + 10, yTop - 42, 8.6);
+            drawTxt(`２　国土交通大臣の認定　　　${yesBox}　　${noBox}`, colSplit + 10, yTop - 27, 8.5);
+            drawTxt(`３　認定番号　　　　（ ${s.progCertNo} ）`, colSplit + 10, yTop - 41, 8.5);
           },
         },
         {
-          h: B ? (tblTop - 436 - B) : 60,
+          h: 60,
           label: ['備考'],
           draw: (yTop) => {
             const lines = (s.remarks || '').split(/\r?\n/);
@@ -559,19 +582,22 @@ window.SafetyCertTool = (function () {
 
       // 合計高さを調整（最終行がBにぴったり収まるよう）
       const fixedSum = rows.slice(0, -1).reduce((a, r) => a + r.h, 0);
-      rows[rows.length - 1].h = Math.max(40, tblTop - B - fixedSum);
+      rows[rows.length - 1].h = Math.max(46, tblTop - B - fixedSum);
+      const tblBottom = tblTop - rows.reduce((a, r) => a + r.h, 0);
+
+      // 表の外枠および縦罫線
+      page.drawRectangle({ x: L, y: tblBottom, width: R - L, height: tblTop - tblBottom, borderColor: black, borderWidth: 1.0 });
+      page.drawLine({ start: { x: colSplit, y: tblTop }, end: { x: colSplit, y: tblBottom }, thickness: 0.7, color: black });
 
       let curY = tblTop;
-      page.drawLine({ start: { x: L, y: curY }, end: { x: R, y: curY }, thickness: 1.0, color: black });
-      page.drawLine({ start: { x: colSplit, y: tblTop }, end: { x: colSplit, y: B }, thickness: 0.7, color: black });
-
-      rows.forEach((row) => {
+      rows.forEach((row, rIdx) => {
+        const lblTopOffset = row.label.length === 1 ? Math.min(16, row.h / 2 + 4) : 14;
         row.label.forEach((lbl, idx) => {
-          drawTxt(lbl, L + 8, curY - 15 - idx * 12, 8.8);
+          drawTxt(lbl, L + 6, curY - lblTopOffset - idx * 12, 8.5);
         });
         row.draw(curY);
         curY -= row.h;
-        if (curY > B + 1) {
+        if (rIdx < rows.length - 1) {
           page.drawLine({ start: { x: L, y: curY }, end: { x: R, y: curY }, thickness: 0.7, color: black });
         }
       });
