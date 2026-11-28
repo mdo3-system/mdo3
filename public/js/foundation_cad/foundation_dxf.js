@@ -541,7 +541,8 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
       dxf += dLine(hoopL, stY_bot + rH, hoopL, stY_top - rH, "REBAR");
       dxf += dArc(hoopL + rH, stY_top - rH, rH, 90, 180, "REBAR");
 
-      if (isFG1Family) {
+      const isWideStem = stemW >= 250;
+      if (isFG1Family && !isWideStem) {
         dxf += dLine(hoopR, stY_bot, stSlopeStartX, stY_bot, "REBAR");
         dxf += dLine(stSlopeStartX, stY_bot, stSlopeEndX, stTargetTopY, "REBAR");
         if (isFG1Both) {

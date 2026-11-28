@@ -414,7 +414,8 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
       `A 10 10 0 0 1 ${hoopL + 10} ${stY_top} Z`;
     path(hoopPath, "#ef4444", 2.6);
 
-    if (isFG1Family) {
+    const isWideStem = stemW >= 250;
+    if (isFG1Family && !isWideStem) {
       path(`M ${hoopR} ${stY_bot} L ${stSlopeStartX} ${stY_bot} L ${stSlopeEndX} ${stTargetTopY}`, "#ef4444", 2.4);
       if (isFG1Both) {
         path(`M ${hoopL} ${stY_bot} L ${stSlopeStartXL} ${stY_bot} L ${stSlopeEndXL} ${stTargetTopY}`, "#ef4444", 2.4);
