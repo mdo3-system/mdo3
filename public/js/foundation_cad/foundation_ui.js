@@ -4,8 +4,8 @@
  */
 
 import { foundationState } from './foundation_state.js?v=20261117_v4';
-import { renderFoundationSvg } from './foundation_svg.js?v=20261127_v6';
-import { generateAllBeamsDxf } from './foundation_dxf.js?v=20261127_v6';
+import { renderFoundationSvg } from './foundation_svg.js?v=20261128_v7';
+import { generateAllBeamsDxf } from './foundation_dxf.js?v=20261128_v7';
 
 export class FoundationCadUI {
   constructor() {
@@ -144,8 +144,10 @@ export class FoundationCadUI {
       b.stemArrangement = val;
       const isFG1Family = (b.baseSpec === 'FG1' || b.baseSpec === 'FG1_BOTH');
       const isWideBase = isFG1Family && (b.baseToeWidthType === 'fixed250' || b.baseToeWidthType === 'fixed300');
-      b.topSpec = this.updateTopSpecOptions(val === 'double', b.topSpec);
-      b.botSpec = this.updateBotSpecOptions(isWideBase, val === 'double', b.botSpec);
+      const isWideStem = (b.stemW || 150) >= 250;
+      const specs = this.syncRebarSpecUI(isWideStem, isWideBase, val === 'double', b.topSpec, b.botSpec);
+      b.topSpec = specs.topSpec;
+      b.botSpec = specs.botSpec;
       foundationState.updateCurrentBeamParam('stemArrangement', val);
       this.draw();
     });
@@ -155,7 +157,10 @@ export class FoundationCadUI {
       b.baseToeWidthType = val;
       const isFG1Family = (b.baseSpec === 'FG1' || b.baseSpec === 'FG1_BOTH');
       const isWideBase = isFG1Family && (val === 'fixed250' || val === 'fixed300');
-      b.botSpec = this.updateBotSpecOptions(isWideBase, b.stemArrangement === 'double', b.botSpec);
+      const isWideStem = (b.stemW || 150) >= 250;
+      const specs = this.syncRebarSpecUI(isWideStem, isWideBase, b.stemArrangement === 'double', b.topSpec, b.botSpec);
+      b.topSpec = specs.topSpec;
+      b.botSpec = specs.botSpec;
       foundationState.updateCurrentBeamParam('baseToeWidthType', val);
       this.renderTabs();
       this.draw();
@@ -287,6 +292,18 @@ export class FoundationCadUI {
     onChange('botSpec', (val) => {
       foundationState.updateCurrentBeamParam('botSpec', val);
     });
+    const bindWideRebar = (diaId, countId, specKey) => {
+      const updateWide = () => {
+        const dia = document.getElementById(diaId)?.value || 'D13';
+        const cnt = Math.max(1, Math.min(5, parseInt(document.getElementById(countId)?.value || '2', 10)));
+        const spec = cnt === 1 ? `1-${dia}` : `${cnt}-${dia}(並列)`;
+        foundationState.updateCurrentBeamParam(specKey, spec);
+      };
+      onChange(diaId, updateWide);
+      onChange(countId, updateWide);
+    };
+    bindWideRebar('topDia', 'topCount', 'topSpec');
+    bindWideRebar('botDia', 'botCount', 'botSpec');
     onChange('stirrupBar', (val) => {
       foundationState.updateCurrentBeamParam('stirrupBar', val);
     });
@@ -319,8 +336,10 @@ export class FoundationCadUI {
 
     const isFG1Family = (b.baseSpec === 'FG1' || b.baseSpec === 'FG1_BOTH');
     const isWideBase = isFG1Family && (b.baseToeWidthType === 'fixed250' || b.baseToeWidthType === 'fixed300');
-    b.topSpec = this.updateTopSpecOptions(b.stemArrangement === 'double', b.topSpec);
-    b.botSpec = this.updateBotSpecOptions(isWideBase, b.stemArrangement === 'double', b.botSpec);
+    const isWideStem = (b.stemW || 150) >= 250;
+    const specs = this.syncRebarSpecUI(isWideStem, isWideBase, b.stemArrangement === 'double', b.topSpec, b.botSpec);
+    b.topSpec = specs.topSpec;
+    b.botSpec = specs.botSpec;
 
     foundationState.autoSave();
     this.renderTabs();
@@ -365,6 +384,46 @@ export class FoundationCadUI {
     }
     if (sel) sel.value = currentVal || 'single';
     return currentVal || 'single';
+  }
+
+  syncRebarSpecUI(isWideStem, isWideBase, isDoubleStem, topSpec, botSpec) {
+    const topSel = document.getElementById('topSpec');
+    const botSel = document.getElementById('botSpec');
+    const topWide = document.getElementById('topWideControls');
+    const botWide = document.getElementById('botWideControls');
+    const notice = document.getElementById('txtWideStemNo2Row');
+
+    if (topSel) topSel.classList.toggle('hidden', isWideStem);
+    if (botSel) botSel.classList.toggle('hidden', isWideStem);
+    if (topWide) topWide.classList.toggle('hidden', !isWideStem);
+    if (botWide) botWide.classList.toggle('hidden', !isWideStem);
+    if (notice) notice.classList.toggle('hidden', !isWideStem);
+
+    if (isWideStem) {
+      const normalizeWide = (spec, diaId, countId) => {
+        const s = String(spec || '');
+        const dia = s.includes('D19') ? 'D19' : (s.includes('D16') ? 'D16' : 'D13');
+        let cnt = 2;
+        if (!s.includes('2段') && !s.includes('+')) {
+          const m = s.match(/^(\d+)-/);
+          if (m) cnt = Math.max(1, Math.min(5, parseInt(m[1], 10)));
+        }
+        const diaEl = document.getElementById(diaId);
+        const cntEl = document.getElementById(countId);
+        if (diaEl) diaEl.value = dia;
+        if (cntEl) cntEl.value = String(cnt);
+        return cnt === 1 ? `1-${dia}` : `${cnt}-${dia}(並列)`;
+      };
+      return {
+        topSpec: normalizeWide(topSpec, 'topDia', 'topCount'),
+        botSpec: normalizeWide(botSpec, 'botDia', 'botCount'),
+      };
+    }
+
+    return {
+      topSpec: this.updateTopSpecOptions(isDoubleStem, topSpec),
+      botSpec: this.updateBotSpecOptions(isWideBase, isDoubleStem, botSpec),
+    };
   }
 
   updateTopSpecOptions(isDoubleStem, currentVal) {
@@ -531,8 +590,10 @@ export class FoundationCadUI {
     this.setVal('incBotStirrup', (b.incBotStirrup !== false).toString());
 
     const isWideBase = isFG1Family && (b.baseToeWidthType === 'fixed250' || b.baseToeWidthType === 'fixed300');
-    b.topSpec = this.updateTopSpecOptions(b.stemArrangement === 'double', b.topSpec);
-    b.botSpec = this.updateBotSpecOptions(isWideBase, b.stemArrangement === 'double', b.botSpec);
+    const isWideStem = (b.stemW || 150) >= 250;
+    const specs = this.syncRebarSpecUI(isWideStem, isWideBase, b.stemArrangement === 'double', b.topSpec, b.botSpec);
+    b.topSpec = specs.topSpec;
+    b.botSpec = specs.botSpec;
 
     this.setVal('slabShortBar', foundationState.slabCommon.shortBar);
     this.setVal('slabLongBar', foundationState.slabCommon.longBar);

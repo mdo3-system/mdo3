@@ -44,14 +44,15 @@ export function calcRebarDt(spec, isTop, isMatchStem, stirrupStr, incStirrup, is
         const dt = (y1 + y2) / 2;
         return { dt: dt, is2Row: true, d1: y1, d2: y2 };
       } else {
-        const dKey = (spec && spec.includes('D16')) ? 'D16' : 'D13';
+        const dKey = (spec && spec.includes('D19')) ? 'D19' : ((spec && spec.includes('D16')) ? 'D16' : 'D13');
         const db = REBAR_DATA[dKey] || REBAR_DATA['D13'];
         const y1 = coverNet + db.r;
         return { dt: y1, is2Row: false, d1: y1, d2: null };
       }
     } else {
       const coverNet = 60 + dst;
-      const is2Row = (spec && (spec.includes('2段') || spec.includes('+')));
+      const isParallel = (spec && spec.includes('並列'));
+      const is2Row = (!isParallel && spec && (spec.includes('2段') || spec.includes('+')));
 
       if (is2Row) {
         let r1 = REBAR_DATA['D13'].r;
@@ -76,7 +77,7 @@ export function calcRebarDt(spec, isTop, isMatchStem, stirrupStr, incStirrup, is
         const dt = (y1 + y2) / 2;
         return { dt: dt, is2Row: true, d1: y1, d2: y2 };
       } else {
-        const dKey = (spec && spec.includes('D16')) ? 'D16' : 'D13';
+        const dKey = (spec && spec.includes('D19')) ? 'D19' : ((spec && spec.includes('D16')) ? 'D16' : 'D13');
         const db = REBAR_DATA[dKey] || REBAR_DATA['D13'];
         const y1 = coverNet + db.r;
         return { dt: y1, is2Row: false, d1: y1, d2: null };

@@ -534,19 +534,38 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const r13 = getBarRadius('D13');
   const r16 = getBarRadius('D16');
 
+  const parseBarSpec = (spec) => {
+    const s = String(spec || '');
+    const m = s.match(/^(\d+)-/);
+    return {
+      count: m ? Math.max(1, parseInt(m[1], 10)) : 1,
+      r: getBarRadius(s),
+      isParallel: s.includes('並列'),
+      is2Row: !s.includes('並列') && (s.includes('2段') || s.includes('+')),
+    };
+  };
+  const distributeBars = (xL, xR, count, xCenter) => {
+    if (count <= 1) return [xCenter];
+    return Array.from({ length: count }, (_, i) => xL + (xR - xL) * (i / (count - 1)));
+  };
+
   let topCalloutX = xStemCenter;
+  const topParsed = parseBarSpec(beam.topSpec);
   if (isDoubleStem) {
-    const rTopBar = beam.topSpec.includes('D16') ? r16 : r13;
-    circle(hoopL + 12, stY_top + 12, rTopBar);
-    circle(hoopR - 12, stY_top + 12, rTopBar);
-    if (beam.topSpec.includes('2段')) {
+    if (topParsed.is2Row) {
+      const rTopBar = topParsed.r;
+      circle(hoopL + 12, stY_top + 12, rTopBar);
+      circle(hoopR - 12, stY_top + 12, rTopBar);
       const r2 = beam.topSpec.includes('2段2-D16') ? r16 : r13;
       circle(hoopL + 12, stY_top + 12 + 38, r2);
       circle(hoopR - 12, stY_top + 12 + 38, r2);
+    } else {
+      const xs = distributeBars(hoopL + 12, hoopR - 12, topParsed.count, xStemCenter);
+      xs.forEach((bx) => circle(bx, stY_top + 12, topParsed.r));
+      topCalloutX = xs[xs.length - 1];
     }
   } else {
     if (isTopParallel) {
-      const rTopBar = beam.topSpec.includes('D16') ? r16 : r13;
       const stLeftInnerX = xStemCenter - 10 + bendR;
       const pL = (isFG1Family && !isMatchStem)
         ? (isFG1Both ? (xBaseStart + 45) : (stLeftInnerX + 8))
@@ -554,27 +573,17 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
       const pR = (isFG1Family && !isMatchStem)
         ? (isFG1Both ? (xBaseEnd - 45) : Math.max(stSlopeStartX - 15, pL + 40))
         : (xInFace - 38);
-      const pM = (pL + pR) / 2;
-      if (beam.topSpec.startsWith('3-')) {
-        circle(pL, stY_top + 12, rTopBar);
-        circle(pM, stY_top + 12, rTopBar);
-        circle(pR, stY_top + 12, rTopBar);
-        topCalloutX = pR;
-      } else {
-        const x1 = (isFG1Family && !isMatchStem) ? (pL + 4) : (xStemCenter - Math.min(26, (pR - pL) / 2));
-        const x2 = (isFG1Family && !isMatchStem) ? (pR - 4) : (xStemCenter + Math.min(26, (pR - pL) / 2));
-        circle(x1, stY_top + 12, rTopBar);
-        circle(x2, stY_top + 12, rTopBar);
-        topCalloutX = x2;
-      }
+      const xs = (topParsed.count === 2 && !(isFG1Family && !isMatchStem))
+        ? [xStemCenter - Math.min(26, (pR - pL) / 2), xStemCenter + Math.min(26, (pR - pL) / 2)]
+        : distributeBars(pL, pR, topParsed.count, xStemCenter);
+      xs.forEach((bx) => circle(bx, stY_top + 12, topParsed.r));
+      topCalloutX = xs[xs.length - 1];
       topLabel = `${beam.topSpec}`;
-    } else if (beam.topSpec === '1-D13') {
-      circle(xStemCenter, stY_top + 12, r13);
+    } else if (beam.topSpec === '1-D13' || beam.topSpec === '1-D16' || beam.topSpec === '1-D19') {
+      circle(xStemCenter, stY_top + 12, topParsed.r);
     } else if (beam.topSpec === '2-D13') {
       circle(xStemCenter, stY_top + 12, r13);
       circle(xStemCenter, stY_top + 12 + 38, r13);
-    } else if (beam.topSpec === '1-D16') {
-      circle(xStemCenter, stY_top + 12, r16);
     } else if (beam.topSpec === '2-D16') {
       circle(xStemCenter, stY_top + 12, r16);
       circle(xStemCenter, stY_top + 12 + 40, r16);
@@ -592,40 +601,37 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
   const botBaseY = stY_bot - 12;
   const stLeftInnerX = xStemCenter - 10 + bendR;
   let botLabel = beam.botSpec || '1-D13';
+  const botParsed = parseBarSpec(beam.botSpec);
 
   if (isDoubleStem) {
-    const rBotBar = beam.botSpec.includes('D16') ? r16 : r13;
-    circle(hoopL + 12, botBaseY, rBotBar);
-    circle(hoopR - 12, botBaseY, rBotBar);
-    if (beam.botSpec.includes('2段')) {
+    if (botParsed.is2Row) {
+      circle(hoopL + 12, botBaseY, botParsed.r);
+      circle(hoopR - 12, botBaseY, botParsed.r);
       const r2 = beam.botSpec.includes('2段2-D16') ? r16 : r13;
       circle(hoopL + 12, botBaseY - 38, r2);
       circle(hoopR - 12, botBaseY - 38, r2);
-    }
-    drawCallout(hoopR - 12, botBaseY, xInFace + 60, botBaseY + 30, xInFace + 180, `下主筋: ${botLabel} (W配筋)`, "start");
-
-  } else if (isFG1Family && !isMatchStem) {
-    const rBotBar = getBarRadius(beam.botSpec);
-    const pL = isFG1Both ? (xBaseStart + 45) : (stLeftInnerX + 8);
-    const pR = isFG1Both ? (xBaseEnd - 45) : Math.max(stSlopeStartX - 15, pL + 40);
-    const pM = (pL + pR) / 2;
-    if (beam.botSpec && beam.botSpec.startsWith('3-')) {
-      circle(pL, botBaseY, rBotBar);
-      circle(pM, botBaseY, rBotBar);
-      circle(pR, botBaseY, rBotBar);
-      botLabel = `${beam.botSpec} (並列3本)`;
-      drawCallout(pR, botBaseY, xInFace + 60, botBaseY + 30, xInFace + 180, `下主筋: ${botLabel}`, "start");
-    } else if (beam.botSpec && beam.botSpec.startsWith('2-')) {
-      circle(pL + 4, botBaseY, rBotBar);
-      circle(pR - 4, botBaseY, rBotBar);
-      botLabel = `${beam.botSpec} (並列2本)`;
-      drawCallout(pR, botBaseY, xInFace + 60, botBaseY + 30, xInFace + 180, `下主筋: ${botLabel}`, "start");
+      drawCallout(hoopR - 12, botBaseY, xInFace + 60, botBaseY + 30, xInFace + 180, `下主筋: ${botLabel} (W配筋)`, "start");
     } else {
-      circle(xStemCenter, botBaseY, rBotBar);
-      drawCallout(xStemCenter, botBaseY, xInFace + 60, botBaseY + 30, xInFace + 180, `下主筋: ${botLabel}`, "start");
+      const xs = distributeBars(hoopL + 12, hoopR - 12, botParsed.count, xStemCenter);
+      xs.forEach((bx) => circle(bx, botBaseY, botParsed.r));
+      drawCallout(xs[xs.length - 1], botBaseY, xInFace + 60, botBaseY + 30, xInFace + 180, `下主筋: ${botLabel} (W配筋)`, "start");
     }
+
+  } else if ((isFG1Family && !isMatchStem) || botParsed.isParallel) {
+    const pL = (isFG1Family && !isMatchStem)
+      ? (isFG1Both ? (xBaseStart + 45) : (stLeftInnerX + 8))
+      : (xOutFace + 38);
+    const pR = (isFG1Family && !isMatchStem)
+      ? (isFG1Both ? (xBaseEnd - 45) : Math.max(stSlopeStartX - 15, pL + 40))
+      : (xInFace - 38);
+    const xs = distributeBars(pL, pR, botParsed.count, xStemCenter);
+    xs.forEach((bx) => circle(bx, botBaseY, botParsed.r));
+    if (botParsed.count >= 2 && !botLabel.includes('並列')) {
+      botLabel = `${botLabel} (並列${botParsed.count}本)`;
+    }
+    drawCallout(xs[xs.length - 1], botBaseY, xInFace + 60, botBaseY + 30, xInFace + 180, `下主筋: ${botLabel}`, "start");
   } else {
-    if (beam.botSpec && (beam.botSpec.includes('2段') || beam.botSpec.includes('+'))) {
+    if (botParsed.is2Row) {
       const r1 = beam.botSpec.startsWith('D16') ? r16 : r13;
       const r2 = (beam.botSpec.includes('2段D16') || beam.botSpec.endsWith('D16')) ? r16 : r13;
 
@@ -634,17 +640,16 @@ export function renderFoundationSvg(targetContainerOrGroup, beam, avgGlConfig, s
       botLabel = `${beam.botSpec}`;
       drawCallout(xStemCenter, botBaseY, xInFace + 60, botBaseY + 30, xInFace + 180, `下主筋: ${botLabel} (縦2段各1本)`, "start");
     } else {
-      const rBar = getBarRadius(beam.botSpec);
-      circle(xStemCenter, botBaseY, rBar);
+      circle(xStemCenter, botBaseY, botParsed.r);
       drawCallout(xStemCenter, botBaseY, xInFace + 60, botBaseY + 30, xInFace + 180, `下主筋: ${botLabel} (1本)`, "start");
     }
   }
 
   // 腹筋 (D10@300程度)
   const r10 = getBarRadius('D10');
-  const isTop2Row = beam.topSpec && !beam.topSpec.includes('並列') && (beam.topSpec.includes('2段') || (!isDoubleStem && beam.topSpec.startsWith('2-')));
+  const isTop2Row = topParsed.is2Row || (!isDoubleStem && !topParsed.isParallel && beam.topSpec && beam.topSpec.startsWith('2-'));
   const webTopLimitY = stY_top + 12 + (isTop2Row ? 40 : 0);
-  const webBotLimitY = botBaseY - (beam.botSpec && (beam.botSpec.includes('2段') || beam.botSpec.includes('+')) ? 38 : 0);
+  const webBotLimitY = botBaseY - (botParsed.is2Row ? 38 : 0);
   const webSpanH = Math.max(webBotLimitY - webTopLimitY, 100);
   const webDivs = Math.max(2, Math.ceil(webSpanH / 300));
   const webStepY = webSpanH / webDivs;

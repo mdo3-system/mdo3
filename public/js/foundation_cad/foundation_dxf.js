@@ -619,46 +619,55 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
       }
     }
 
+    const parseBarSpec = (spec) => {
+      const s = String(spec || '');
+      const m = s.match(/^(\d+)-/);
+      return {
+        count: m ? Math.max(1, parseInt(m[1], 10)) : 1,
+        r: getBarRadius(s),
+        isParallel: s.includes('並列'),
+        is2Row: !s.includes('並列') && (s.includes('2段') || s.includes('+')),
+      };
+    };
+    const distributeBars = (xL, xR, count, xCenter) => {
+      if (count <= 1) return [xCenter];
+      return Array.from({ length: count }, (_, i) => xL + (xR - xL) * (i / (count - 1)));
+    };
+
     // 上主筋
     let topLabel = b.topSpec || '2-D13';
     let topCalloutX = xStemCenter;
+    const topParsed = parseBarSpec(b.topSpec);
     if (isDoubleStem) {
-      const rTop = b.topSpec.includes('D16') ? r16 : r13;
-      dxf += dCircle(hoopL + 12, stY_top - 12, rTop, "REBAR");
-      dxf += dCircle(hoopR - 12, stY_top - 12, rTop, "REBAR");
-      if (b.topSpec.includes('2段')) {
+      if (topParsed.is2Row) {
+        dxf += dCircle(hoopL + 12, stY_top - 12, topParsed.r, "REBAR");
+        dxf += dCircle(hoopR - 12, stY_top - 12, topParsed.r, "REBAR");
         const r2 = b.topSpec.includes('2段2-D16') ? r16 : r13;
         dxf += dCircle(hoopL + 12, stY_top - 12 - 38, r2, "REBAR");
         dxf += dCircle(hoopR - 12, stY_top - 12 - 38, r2, "REBAR");
+      } else {
+        const xs = distributeBars(hoopL + 12, hoopR - 12, topParsed.count, xStemCenter);
+        xs.forEach((bx) => { dxf += dCircle(bx, stY_top - 12, topParsed.r, "REBAR"); });
+        topCalloutX = xs[xs.length - 1];
       }
     } else {
       if (isTopParallel) {
-        const rTop = b.topSpec.includes('D16') ? r16 : r13;
         const pL = (isFG1Family && !isMatchStem)
           ? (isFG1Both ? (xBaseStart + 45) : (xStemCenter - 10 + bendR + 8))
           : (xOut + 38);
         const pR = (isFG1Family && !isMatchStem)
           ? (isFG1Both ? (xBaseEnd - 45) : Math.max(stSlopeStartX - 15, pL + 40))
           : (xIn - 38);
-        const pM = (pL + pR) / 2;
-        if (b.topSpec.startsWith('3-')) {
-          dxf += dCircle(pL, stY_top - 12, rTop, "REBAR");
-          dxf += dCircle(pM, stY_top - 12, rTop, "REBAR");
-          dxf += dCircle(pR, stY_top - 12, rTop, "REBAR");
-          topCalloutX = pR;
-        } else {
-          const x1 = (isFG1Family && !isMatchStem) ? (pL + 4) : (xStemCenter - Math.min(26, (pR - pL) / 2));
-          const x2 = (isFG1Family && !isMatchStem) ? (pR - 4) : (xStemCenter + Math.min(26, (pR - pL) / 2));
-          dxf += dCircle(x1, stY_top - 12, rTop, "REBAR");
-          dxf += dCircle(x2, stY_top - 12, rTop, "REBAR");
-          topCalloutX = x2;
-        }
+        const xs = (topParsed.count === 2 && !(isFG1Family && !isMatchStem))
+          ? [xStemCenter - Math.min(26, (pR - pL) / 2), xStemCenter + Math.min(26, (pR - pL) / 2)]
+          : distributeBars(pL, pR, topParsed.count, xStemCenter);
+        xs.forEach((bx) => { dxf += dCircle(bx, stY_top - 12, topParsed.r, "REBAR"); });
+        topCalloutX = xs[xs.length - 1];
         topLabel = `${b.topSpec}`;
       } else {
-        const rTop = (b.topSpec && b.topSpec.startsWith('D13')) ? r13 : (b.topSpec.includes('D16') ? r16 : r13);
-        dxf += dCircle(xStemCenter, stY_top - 12, rTop, "REBAR");
-        if (b.topSpec.includes('2段') || b.topSpec.includes('+') || b.topSpec.startsWith('2-')) {
-          const rTop2 = (b.topSpec.includes('2段D16') || b.topSpec.endsWith('D16')) ? r16 : rTop;
+        dxf += dCircle(xStemCenter, stY_top - 12, topParsed.r, "REBAR");
+        if (topParsed.is2Row || (b.topSpec && b.topSpec.startsWith('2-'))) {
+          const rTop2 = (b.topSpec.includes('2段D16') || b.topSpec.endsWith('D16')) ? r16 : topParsed.r;
           dxf += dCircle(xStemCenter, stY_top - 12 - 38, rTop2, "REBAR");
         }
       }
@@ -670,52 +679,48 @@ export function generateAllBeamsDxf(beamList, avgGlConfig, slabCommon = { shortB
     const botBaseY = stY_bot + 12;
     let botLabel = b.botSpec || '1-D13';
     const botCalloutY = yBot - 60;
+    const botParsed = parseBarSpec(b.botSpec);
     if (isDoubleStem) {
-      const rBot = b.botSpec.includes('D16') ? r16 : r13;
-      dxf += dCircle(hoopL + 12, botBaseY, rBot, "REBAR");
-      dxf += dCircle(hoopR - 12, botBaseY, rBot, "REBAR");
-      if (b.botSpec.includes('2段')) {
+      if (botParsed.is2Row) {
+        dxf += dCircle(hoopL + 12, botBaseY, botParsed.r, "REBAR");
+        dxf += dCircle(hoopR - 12, botBaseY, botParsed.r, "REBAR");
         const r2 = b.botSpec.includes('2段2-D16') ? r16 : r13;
         dxf += dCircle(hoopL + 12, botBaseY + 38, r2, "REBAR");
         dxf += dCircle(hoopR - 12, botBaseY + 38, r2, "REBAR");
-      }
-      dxf += dCallout(hoopR - 12, botBaseY, xIn + 120, botCalloutY, xIn + 220, `下主筋: ${botLabel} (W)`, false, 50);
-    } else if (isFG1Family && !isMatchStem) {
-      const rBot = b.botSpec.includes('D16') ? r16 : r13;
-      const pL = isFG1Both ? (xBaseStart + 45) : (xStemCenter - 10 + bendR + 8);
-      const pR = isFG1Both ? (xBaseEnd - 45) : Math.max(stSlopeStartX - 15, pL + 40);
-      const pM = (pL + pR) / 2;
-      if (b.botSpec.startsWith('3-')) {
-        dxf += dCircle(pL, botBaseY, rBot, "REBAR");
-        dxf += dCircle(pM, botBaseY, rBot, "REBAR");
-        dxf += dCircle(pR, botBaseY, rBot, "REBAR");
-        dxf += dCallout(pR, botBaseY, xBaseEnd + 80, botCalloutY, xBaseEnd + 160, `下主筋: ${botLabel} (並列3本)`, false, 50);
-      } else if (b.botSpec.startsWith('2-')) {
-        dxf += dCircle(pL + 4, botBaseY, rBot, "REBAR");
-        dxf += dCircle(pR - 4, botBaseY, rBot, "REBAR");
-        dxf += dCallout(pR, botBaseY, xBaseEnd + 80, botCalloutY, xBaseEnd + 160, `下主筋: ${botLabel} (並列2本)`, false, 50);
+        dxf += dCallout(hoopR - 12, botBaseY, xIn + 120, botCalloutY, xIn + 220, `下主筋: ${botLabel} (W)`, false, 50);
       } else {
-        dxf += dCircle(xStemCenter, botBaseY, rBot, "REBAR");
-        dxf += dCallout(xStemCenter, botBaseY, xBaseEnd + 80, botCalloutY, xBaseEnd + 160, `下主筋: ${botLabel}`, false, 50);
+        const xs = distributeBars(hoopL + 12, hoopR - 12, botParsed.count, xStemCenter);
+        xs.forEach((bx) => { dxf += dCircle(bx, botBaseY, botParsed.r, "REBAR"); });
+        dxf += dCallout(xs[xs.length - 1], botBaseY, xIn + 120, botCalloutY, xIn + 220, `下主筋: ${botLabel} (W)`, false, 50);
       }
+    } else if ((isFG1Family && !isMatchStem) || botParsed.isParallel) {
+      const pL = (isFG1Family && !isMatchStem)
+        ? (isFG1Both ? (xBaseStart + 45) : (xStemCenter - 10 + bendR + 8))
+        : (xOut + 38);
+      const pR = (isFG1Family && !isMatchStem)
+        ? (isFG1Both ? (xBaseEnd - 45) : Math.max(stSlopeStartX - 15, pL + 40))
+        : (xIn - 38);
+      const xs = distributeBars(pL, pR, botParsed.count, xStemCenter);
+      xs.forEach((bx) => { dxf += dCircle(bx, botBaseY, botParsed.r, "REBAR"); });
+      const suffix = botParsed.count >= 2 && !botLabel.includes('並列') ? ` (並列${botParsed.count}本)` : '';
+      dxf += dCallout(xs[xs.length - 1], botBaseY, xBaseEnd + 80, botCalloutY, xBaseEnd + 160, `下主筋: ${botLabel}${suffix}`, false, 50);
     } else {
-      if (b.botSpec && (b.botSpec.includes('2段') || b.botSpec.includes('+'))) {
+      if (botParsed.is2Row) {
         const rB1 = b.botSpec.startsWith('D16') ? r16 : r13;
         const rB2 = (b.botSpec.includes('2段D16') || b.botSpec.endsWith('D16')) ? r16 : r13;
         dxf += dCircle(xStemCenter, botBaseY, rB1, "REBAR");
         dxf += dCircle(xStemCenter, botBaseY + 36, rB2, "REBAR");
         dxf += dCallout(xStemCenter, botBaseY, xIn + 120, botCalloutY, xIn + 220, `下主筋: ${botLabel} (縦2段)`, false, 50);
       } else {
-        const rBot = b.botSpec.includes('D16') ? r16 : r13;
-        dxf += dCircle(xStemCenter, botBaseY, rBot, "REBAR");
+        dxf += dCircle(xStemCenter, botBaseY, botParsed.r, "REBAR");
         dxf += dCallout(xStemCenter, botBaseY, xIn + 120, botCalloutY, xIn + 220, `下主筋: ${botLabel}`, false, 50);
       }
     }
 
     // 腹筋 (D10@300程度)
-    const isTop2Row = b.topSpec && !b.topSpec.includes('並列') && (b.topSpec.includes('2段') || b.topSpec.includes('+') || (!isDoubleStem && b.topSpec.startsWith('2-')));
+    const isTop2Row = topParsed.is2Row || (!isDoubleStem && !topParsed.isParallel && b.topSpec && b.topSpec.startsWith('2-'));
     const webTopLimitY = stY_top - 12 - (isTop2Row ? 38 : 0);
-    const webBotLimitY = botBaseY + (b.botSpec && (b.botSpec.includes('2段') || b.botSpec.includes('+')) ? 38 : 0);
+    const webBotLimitY = botBaseY + (botParsed.is2Row ? 38 : 0);
     const webSpanH = Math.max(webTopLimitY - webBotLimitY, 100);
     const webDivs = Math.max(2, Math.ceil(webSpanH / 300));
     const webStepY = webSpanH / webDivs;
