@@ -721,6 +721,34 @@
                 </label>
               </div>
               <div class="form-group full">
+                <label for="polIrrCheck">平面不整形（突出・くびれ）の検定</label>
+                <select id="polIrrCheck">
+                  <option value="none" selected>検定しない（該当なし）</option>
+                  <option value="check">検定する（突出部・くびれ部あり）</option>
+                </select>
+              </div>
+              <div class="form-group full hidden" id="polIrrWrap">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="polIrrLh">Lh（突出部／くびれ部の長さ m）</label>
+                    <input type="number" id="polIrrLh" step="0.001" min="0" placeholder="例：1.820">
+                  </div>
+                  <div class="form-group">
+                    <label for="polIrrLf">Lf（m）</label>
+                    <input type="number" id="polIrrLf" step="0.001" min="0" placeholder="例：5.460">
+                  </div>
+                  <div class="form-group">
+                    <label for="polIrrLl">Ll（m）</label>
+                    <input type="number" id="polIrrLl" step="0.001" min="0" placeholder="例：7.280">
+                  </div>
+                  <div class="form-group">
+                    <label for="polIrrA">小さい方の面積 A（㎡）</label>
+                    <input type="number" id="polIrrA" step="0.01" min="0" placeholder="例：12.50">
+                  </div>
+                </div>
+                <div id="polIrrResult" class="text-muted mt-8" style="font-size:0.8rem; line-height:1.7; white-space:pre-wrap;"></div>
+              </div>
+              <div class="form-group full">
                 <label for="polElevShape">立面形状</label>
                 <select id="polElevShape">
                   <option value="regular" selected>整形（上下階の耐力壁線が概ね揃う・配慮不要）</option>
@@ -2531,7 +2559,7 @@
   <script src="seko/ModalController.js?v=4.2"></script>
   <script src="seko/seko-main.js?v=4.3"></script>
   <script src="app.js?v=1.4.0"></script>
-  <script src="policy-generator.js?v=1.3.0"></script>
+  <script src="policy-generator.js?v=1.4.0"></script>
 </body>
 
 </html>

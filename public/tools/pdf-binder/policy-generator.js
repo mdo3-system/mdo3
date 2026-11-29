@@ -131,7 +131,51 @@
     el._timer = setTimeout(() => el.classList.add('hidden'), 3500);
   }
 
+  /**
+   * 平面不整形（突出・くびれ）検定：Lh/Lf<1/2、Lh/Ll<1/2、A≧14㎡ の全てに該当でゾーン別検討要
+   */
+  function evalIrregularPlan(s) {
+    if (s.irrCheck !== 'check') return null;
+    const n = (v) => (v === '' || v === undefined || v === null || isNaN(Number(v)) ? null : Number(v));
+    const Lh = n(s.irrLh), Lf = n(s.irrLf), Ll = n(s.irrLl), A = n(s.irrA);
+    const ready = Lh !== null && Lf > 0 && Ll > 0 && A !== null;
+    if (!ready) return { ready: false };
+    const r1 = Lh / Lf;
+    const r2 = Lh / Ll;
+    const c1 = r1 < 0.5;
+    const c2 = r2 < 0.5;
+    const c3 = A >= 14;
+    const zone = c1 && c2 && c3;
+    const mark = (b) => (b ? '該当' : '非該当');
+    const text =
+      `Lh = ${Lh} m、Lf = ${Lf} m、Ll = ${Ll} m、小さい方の面積 A = ${A} ㎡ に対し、` +
+      `Lh/Lf = ${r1.toFixed(3)}（＜1/2：${mark(c1)}）、Lh/Ll = ${r2.toFixed(3)}（＜1/2：${mark(c2)}）、A = ${A} ㎡（≧14㎡：${mark(c3)}）となる。` +
+      (zone
+        ? '全ての条件に該当するため、平面不整形（突出・くびれ）に該当し、ゾーン別の検討を行う。'
+        : '全ての条件には該当しない（1つ以上非該当）ため、ゾーン別の検討は不要とする。');
+    return { ready: true, r1, r2, A, c1, c2, c3, zone, text, mark };
+  }
+
+  function updateIrregularResult() {
+    const wrap = $('polIrrWrap');
+    if (!wrap) return;
+    const check = $('polIrrCheck') ? $('polIrrCheck').value : 'none';
+    wrap.classList.toggle('hidden', check !== 'check');
+    const box = $('polIrrResult');
+    if (!box) return;
+    const res = evalIrregularPlan(collectFormState());
+    if (!res) { box.textContent = ''; return; }
+    if (!res.ready) { box.textContent = 'Lh・Lf・Ll・A をすべて入力すると判定します。'; return; }
+    const m = res.mark;
+    box.textContent =
+      `Lh/Lf = ${res.r1.toFixed(3)}　＜1/2：${m(res.c1)}\n` +
+      `Lh/Ll = ${res.r2.toFixed(3)}　＜1/2：${m(res.c2)}\n` +
+      `A = ${res.A} ㎡　≧14㎡：${m(res.c3)}\n` +
+      (res.zone ? '→ 全て該当：ゾーン別の検討が必要' : '→ 1つ以上非該当：ゾーン別の検討は不要');
+  }
+
   function syncConditionalVisibility() {
+    updateIrregularResult();
     const stories = $('polStories').value;
     const isHiraya = stories === '1';
     const rigWrap = $('polRigidityWrap');
@@ -164,6 +208,8 @@
     $('polPlanShape').value = 'regular';
     $('polPlanNote').value = '';
     if ($('polPlanSkewWall')) $('polPlanSkewWall').checked = false;
+    if ($('polIrrCheck')) $('polIrrCheck').value = 'none';
+    ['polIrrLh', 'polIrrLf', 'polIrrLl', 'polIrrA'].forEach((id) => { if ($(id)) $(id).value = ''; });
     $('polElevShape').value = 'regular';
     $('polElevNote').value = '';
     $('polJointMethod').value = 'conventional';
@@ -240,6 +286,11 @@
       planShape: $('polPlanShape').value,
       planNote: $('polPlanNote').value.trim(),
       planSkewWall: $('polPlanSkewWall') ? $('polPlanSkewWall').checked : false,
+      irrCheck: $('polIrrCheck') ? $('polIrrCheck').value : 'none',
+      irrLh: $('polIrrLh') ? $('polIrrLh').value : '',
+      irrLf: $('polIrrLf') ? $('polIrrLf').value : '',
+      irrLl: $('polIrrLl') ? $('polIrrLl').value : '',
+      irrA: $('polIrrA') ? $('polIrrA').value : '',
       elevShape: $('polElevShape').value,
       elevNote: $('polElevNote').value.trim(),
       jointMethod: $('polJointMethod').value,
@@ -304,6 +355,11 @@
       setVal('polPlanShape', s.planShape);
       setVal('polPlanNote', s.planNote);
       setChk('polPlanSkewWall', s.planSkewWall);
+      setVal('polIrrCheck', s.irrCheck);
+      setVal('polIrrLh', s.irrLh);
+      setVal('polIrrLf', s.irrLf);
+      setVal('polIrrLl', s.irrLl);
+      setVal('polIrrA', s.irrA);
       setVal('polElevShape', s.elevShape);
       setVal('polElevNote', s.elevNote);
       setVal('polJointMethod', s.jointMethod);
@@ -388,6 +444,10 @@
     };
     let planSentence = planTextMap[s.planShape] || planTextMap.regular;
     if (s.planNote) planSentence += `（${s.planNote}）`;
+    const irrRes = evalIrregularPlan(s);
+    if (irrRes && irrRes.ready) {
+      planSentence += `\n　平面不整形（突出・くびれ）の検定：${irrRes.text}`;
+    }
     if (s.planSkewWall) {
       planSentence +=
         '\n　また、平面に斜め壁を有する形状であり、ARCHITREND ZERO 構造計算プログラムの仕様上、斜め壁部は耐力壁の中心位置にてX・Y方向へ耐力を割り振って検定されるため、実際の耐力壁配置通りにおいては水平構面の検定およびアンカーボルトの検定でNGが生じるほか、斜め壁に接する柱の引張耐力が算出されず、基礎梁・スラブの検定も一部プログラム上で実施できない。';
@@ -602,6 +662,9 @@
     );
     out.push('　(2) 建築基準法施行令第46条第2項および昭和62年建設省告示第1899号（改正後）に基づき、許容応力度計算（ならびに層間変形角・偏心率・剛性率の確認）により構造耐力上の安全性を直接検証するため、令第46条第4項に規定する壁量計算（存在壁量・必要壁量の比較）および四分割法等の仕様規定の検討は省略する。');
     out.push(`　(3) 構造計算および各部の検定手法は、${graybookTitle}に準拠する。`);
+    if (irrRes && irrRes.ready) {
+      out.push(`　(4) 平面不整形（突出・くびれ）の検定：${irrRes.text}`);
+    }
     out.push('');
 
     out.push('2. 地盤および外力（地震力・風圧力・積雪荷重）の算定');
