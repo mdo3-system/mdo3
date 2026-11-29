@@ -140,6 +140,20 @@
     const isMetal = $('polJointMethod').value === 'tecone';
     const metalNote = $('polMetalNoteWrap');
     if (metalNote) metalNote.classList.toggle('hidden', !isMetal);
+
+    const surveyStatus = $('polSoilSurveyStatus') ? $('polSoilSurveyStatus').value : 'done';
+    const isUnexecuted = surveyStatus === 'unexecuted';
+    if ($('polGroundDetailModeWrap')) $('polGroundDetailModeWrap').classList.toggle('hidden', isUnexecuted);
+    if ($('polUnexecutedSoilWrap')) $('polUnexecutedSoilWrap').classList.toggle('hidden', !isUnexecuted);
+    if ($('polSoilSurveyWrap')) $('polSoilSurveyWrap').classList.toggle('hidden', isUnexecuted);
+    if ($('polSoftGroundWrap')) $('polSoftGroundWrap').classList.toggle('hidden', isUnexecuted);
+    if ($('polGroundImproveWrap')) {
+      const softStatus = $('polSoftGroundStatus') ? $('polSoftGroundStatus').value : 'none';
+      $('polGroundImproveWrap').classList.toggle('hidden', isUnexecuted || softStatus !== 'improve');
+    }
+    if (isUnexecuted && $('polGroundDetailMode')) {
+      $('polGroundDetailMode').value = 'simple';
+    }
   }
 
   function applyQuickPreset(presetKey) {
@@ -176,7 +190,11 @@
     $('polSoilType').value = '2';
     $('polFoundationType').value = 'mat';
     $('polBearingCap').value = '30.0';
+    if ($('polSoilSurveyStatus')) $('polSoilSurveyStatus').value = 'done';
+    if ($('polGroundDetailMode')) $('polGroundDetailMode').value = 'simple';
+    if ($('polUnexecutedSoilKind')) $('polUnexecutedSoilKind').value = 'sandy';
     $('polSoilSurvey').value = 'sws';
+    if ($('polSoftGroundStatus')) $('polSoftGroundStatus').value = 'none';
     $('polGroundImprove').value = 'none';
     $('polHighFound').value = 'none';
     $('polHighFoundNote').value = '';
@@ -248,7 +266,11 @@
       soilType: $('polSoilType').value,
       foundationType: $('polFoundationType').value,
       bearingCap: $('polBearingCap').value.trim(),
+      soilSurveyStatus: $('polSoilSurveyStatus') ? $('polSoilSurveyStatus').value : 'done',
+      groundDetailMode: $('polGroundDetailMode') ? $('polGroundDetailMode').value : 'simple',
+      unexecutedSoilKind: $('polUnexecutedSoilKind') ? $('polUnexecutedSoilKind').value : 'sandy',
       soilSurvey: $('polSoilSurvey').value,
+      softGroundStatus: $('polSoftGroundStatus') ? $('polSoftGroundStatus').value : 'none',
       groundImprove: $('polGroundImprove').value,
       highFound: $('polHighFound').value,
       highFoundNote: $('polHighFoundNote').value.trim(),
@@ -308,7 +330,11 @@
       setVal('polSoilType', s.soilType);
       setVal('polFoundationType', s.foundationType);
       setVal('polBearingCap', s.bearingCap);
+      setVal('polSoilSurveyStatus', s.soilSurveyStatus);
+      setVal('polGroundDetailMode', s.groundDetailMode);
+      setVal('polUnexecutedSoilKind', s.unexecutedSoilKind);
       setVal('polSoilSurvey', s.soilSurvey);
+      setVal('polSoftGroundStatus', s.softGroundStatus);
       setVal('polGroundImprove', s.groundImprove);
       setVal('polHighFound', s.highFound);
       setVal('polHighFoundNote', s.highFoundNote);
@@ -437,18 +463,33 @@
     }
 
     // 基礎・地盤・高基礎/深基礎文
-    const foundTypeName = s.foundationType === 'strip' ? '鉄筋コンクリート造の布基礎' : '鉄筋コンクリート造のべた基礎';
+    const isStripFound = s.foundationType === 'strip';
+    const foundShortName = isStripFound ? '布基礎' : 'べた基礎';
+    const foundTypeName = isStripFound ? '鉄筋コンクリート造の布基礎' : '鉄筋コンクリート造のべた基礎';
+    const isSoilUnexecuted = s.soilSurveyStatus === 'unexecuted';
+    const isGroundDetail = !isSoilUnexecuted && s.groundDetailMode === 'detail';
     const surveyMap = {
       sws: 'スクリューウエイト貫入試験（SWS試験）',
       sws_sds: 'スクリューウエイト貫入試験（SWS試験）およびSDS試験',
       boring: '標準貫入試験（ボーリング調査）',
+      surface_wave: '表面波探査法（レイリー波速度測定）',
     };
-    const improveMap = {
-      none: '直接基礎として計画する。',
-      column: '湿式柱状改良工法による地盤補強を実施した上で基礎を支持する。',
-      surface: '表層改良工法による地盤補強を実施した上で基礎を支持する。',
-      pile: '鋼管杭工法による地盤補強を実施した上で基礎を支持する。',
+    const improveNameMap = {
+      none: '',
+      column: '湿式柱状改良工法',
+      surface: '表層改良工法',
+      pile: '鋼管杭工法',
     };
+    const softStatus = isSoilUnexecuted ? 'none' : (s.softGroundStatus || 'none');
+    const improveTool = improveNameMap[s.groundImprove] || '湿式柱状改良工法';
+    let improveSentence = `直接基礎（${foundShortName}）として計画する。`;
+    if (isSoilUnexecuted) {
+      improveSentence = '（着工前の地盤調査結果により直接基礎または地盤補強の要否を確定する。）';
+    } else if (softStatus === 'improve') {
+      improveSentence = `${improveTool}による地盤補強を実施した上で基礎を支持する。`;
+    } else if (softStatus === 'consolidation') {
+      improveSentence = `圧密沈下等の検討により安全性を確認した上で直接基礎（${foundShortName}）として計画する。`;
+    }
     const highFoundMap = {
       none: '敷地は平坦であり、高基礎・深基礎・擁壁および地下室はない。',
       high: `敷地高低差等に対応するため一部を高基礎とする${s.highFoundNote ? `（${s.highFoundNote}）` : ''}。`,
@@ -459,22 +500,37 @@
     const bearingCap = s.bearingCap || '30.0';
 
     // 地震力 Co・Z・Zs
-    const coMap = {
-      '1': { val: '0.20', note: '標準せん断力係数 Co = 0.20（耐震等級1相当）' },
-      '2': { val: '0.25', note: '標準せん断力係数 Co = 0.20 × 1.25 = 0.25（耐震等級2相当）' },
-      '3': { val: '0.30', note: '標準せん断力係数 Co = 0.20 × 1.50 = 0.30（耐震等級3相当）' },
-    };
-    const coInfo = coMap[s.quakeGrade] || coMap['1'];
-    let seismicLine =
-      `地盤調査報告書より${soilTypeLabel}と判定し、設計用地震層せん断力は、昭和55年建設省告示第1793号に規定する略算式により一次固有周期 T、振動特性係数 Rt および高さ方向分布係数 Ai を求め、` +
-      `地震地域係数 Z = ${s.zoneZ}、${coInfo.note}として算定する。`;
+    const isGrade2Or3 = s.quakeGrade === '2' || s.quakeGrade === '3';
+    const soilSourcePrefix = isSoilUnexecuted
+      ? `地盤種別は${soilTypeLabel}と仮定し（着工前の地盤調査結果により確認）、`
+      : `地盤調査報告書より${soilTypeLabel}と判定し、`;
+    let seismicHeading = '(2) 地盤種別および設計用地震力の算定方針';
+    let seismicBody = '';
+    if (s.quakeGrade === '2') {
+      seismicHeading = '(2) 地盤種別および設計用地震力の算定方針（耐震等級2）';
+      seismicBody =
+        `${soilSourcePrefix}設計用地震力（層せん断力係数 Ci）は、建築基準法施行令第88条第2項および昭和55年建設省告示第1793号に規定する略算式により一次固有周期 T、振動特性係数 Rt、地震層せん断力係数の高さ方向分布係数 Ai を求め、` +
+        `住宅の品質確保の促進等に関する法律に基づく評価方法基準（耐震等級2：1.25倍）を適用し、標準せん断力係数 Co = 0.2 * 1.25 = 0.250 として算定する。`;
+    } else if (s.quakeGrade === '3') {
+      seismicHeading = '(2) 地盤種別および設計用地震力の算定方針（耐震等級3）';
+      seismicBody =
+        `${soilSourcePrefix}設計用地震力（層せん断力係数 Ci）は、建築基準法施行令第88条第2項および昭和55年建設省告示第1793号に規定する略算式により一次固有周期 T、振動特性係数 Rt、地震層せん断力係数の高さ方向分布係数 Ai を求め、` +
+        `住宅の品質確保の促進等に関する法律に基づく評価方法基準（耐震等級3：1.50倍）を適用し、標準せん断力係数 Co = 0.2 * 1.50 = 0.300 として算定する。`;
+    } else {
+      seismicBody =
+        `${soilSourcePrefix}設計用地震力（層せん断力係数 Ci）は、建築基準法施行令第88条第2項および昭和55年建設省告示第1793号に規定する略算式により一次固有周期 T、振動特性係数 Rt、地震層せん断力係数の高さ方向分布係数 Ai を求め、` +
+        `標準せん断力係数 Co = 0.2 として算定する。`;
+    }
+    if (s.zoneZ && s.zoneZ !== '1.0') {
+      seismicBody += `なお、地震地域係数 Z = ${s.zoneZ} を適用する。`;
+    }
     if (s.shizuokaZs) {
-      seismicLine +=
-        '\n　また、静岡県における地震対策基準（静岡県建築基準条例・ガイドライン等）に基づき、地震地域係数の割増し（Zs = 1.2）を適用して設計用地震力を算定する。';
+      seismicBody +=
+        '\n　　また、静岡県における地震対策基準（静岡県建築基準条例・ガイドライン等）に基づき、地震地域係数の割増し（Zs = 1.2）を適用して設計用地震力を算定する。';
     }
     if (s.snowArea === 'heavy') {
-      seismicLine +=
-        '\n　なお、多雪区域に該当するため、長期積雪時および短期積雪・地震／風圧組合せ時の積雪荷重を適切に考慮する。';
+      seismicBody +=
+        '\n　　なお、多雪区域に該当するため、長期積雪時および短期積雪・地震／風圧組合せ時の積雪荷重を適切に考慮する。';
     }
 
     // 層間変形角・偏心率・剛性率
@@ -492,7 +548,7 @@
     const besshiList = [];
     if (s.planSkewWall) {
       besshiList.push(
-        '平面斜め壁部の別紙個別検討：一貫構造計算プログラムで直接評価できない斜め壁部および関連部材について、別紙計算書にて①斜め壁換算壁倍率の算定、②一貫計算でNGとなる部分の水平構面（地震力・風圧力）の検定、③斜め壁に接する柱の柱頭・柱脚引張耐力の検定、④アンカーボルトと土台の検定、⑤べた基礎スラブの検定、⑥基礎梁負担面積・負担幅図の作成ならびに基礎梁の断面・配筋の検定を行い、構造安全性を確認する。'
+        `平面斜め壁部の別紙個別検討：一貫構造計算プログラムで直接評価できない斜め壁部および関連部材について、別紙計算書にて①斜め壁換算壁倍率の算定、②一貫計算でNGとなる部分の水平構面（地震力・風圧力）の検定、③斜め壁に接する柱の柱頭・柱脚引張耐力の検定、④アンカーボルトと土台の検定、⑤${isStripFound ? '布基礎フーチング' : 'べた基礎スラブ'}の検定、⑥基礎梁負担面積・負担幅図の作成ならびに基礎梁の断面・配筋の検定を行い、構造安全性を確認する。`
       );
     }
     if (s.besshiMerikomi) {
@@ -504,7 +560,7 @@
     if (s.besshiJintsuko) {
       besshiList.push('基礎人通口（立上り開口部）の補強検討：基礎立ち上がり開口部の欠損に対し、開口下部の有効躯体断面およびスラブ内補強筋による長期・短期応力（曲げ・せん断）の安全性を別紙計算書にて検証する。');
     }
-    if (s.besshiIrregSlab) {
+    if (s.besshiIrregSlab && !isStripFound) {
       besshiList.push('不整形スラブの検定：矩形以外の多角形・不整形なべた基礎耐圧盤スラブについて、別紙計算書にて曲げモーメントおよび配筋の安全性を検証する。');
     }
     if (s.besshiCornerFound) {
@@ -533,25 +589,89 @@
     out.push(`4. ${jointSentence}`);
     out.push(`5. ${wallSentence}`);
     out.push(`6. ${horizSentence}`);
-    out.push(`7. 基礎は${foundTypeName}とし、設計地耐力は長期 ${bearingCap} kN/㎡ とする。${improveMap[s.groundImprove] || ''}`);
+    out.push(`7. 基礎は${foundTypeName}とし、設計地耐力は長期 ${bearingCap} kN/㎡ とする。${improveSentence}`);
     out.push(`8. ${highFoundMap[s.highFound] || highFoundMap.none}`);
     out.push('');
 
     out.push('【構造設計方針】');
     out.push('1. 適用する構造計算ルートおよび令第46条の省略について');
-    out.push('　(1) X方向・Y方向ともに、建築基準法施行令第82条各号および令第82条の4に定める許容応力度計算（ルート1）により構造安全性を確認する。');
+    out.push(
+      isMixedRc
+        ? '　(1) 1階RC造部分は建築基準法施行令第73条〜第79条および令第82条各号に定める許容応力度計算、2〜3階木造部分は令第82条各号および令第82条の4に定める許容応力度計算（ルート1）により、X方向・Y方向ともに構造安全性を確認する。'
+        : '　(1) X方向・Y方向ともに、建築基準法施行令第82条各号および令第82条の4に定める許容応力度計算（ルート1）により構造安全性を確認する。'
+    );
     out.push('　(2) 建築基準法施行令第46条第2項および昭和62年建設省告示第1899号（改正後）に基づき、許容応力度計算（ならびに層間変形角・偏心率・剛性率の確認）により構造耐力上の安全性を直接検証するため、令第46条第4項に規定する壁量計算（存在壁量・必要壁量の比較）および四分割法等の仕様規定の検討は省略する。');
     out.push(`　(3) 構造計算および各部の検定手法は、${graybookTitle}に準拠する。`);
     out.push('');
 
     out.push('2. 地盤および外力（地震力・風圧力・積雪荷重）の算定');
-    out.push(`　(1) 地盤は、${surveyMap[s.soilSurvey] || surveyMap.sws}による地盤調査結果に基づき、平成13年国土交通省告示第1113号に規定する告示式等により地盤の許容応力度を算定する。`);
-    out.push(`　(2) ${seismicLine}`);
+    if (isSoilUnexecuted) {
+      const unexecSoilLabel = s.unexecutedSoilKind === 'clay' ? '粘性土地盤（20 kN/㎡）' : '砂質地盤（50 kN/㎡）';
+      out.push(
+        `　(1) 地盤は、現時点で地盤調査未実施のため建築基準法施行令第93条ただし書きの表に基づき暫定的に${unexecSoilLabel}とするも、着工までに地盤調査を実施し、平成13年国土交通省告示第1113号に規定する告示式により地盤の許容応力度を算定する。基礎地盤説明書（地盤調査報告書等）を着工までに審査機関へ提出する。`
+      );
+    } else {
+      out.push(`　(1) 地盤は、${surveyMap[s.soilSurvey] || surveyMap.sws}による地盤調査結果に基づき、平成13年国土交通省告示第1113号に規定する告示式等により地盤の許容応力度を算定する。`);
+    }
+    out.push(`　${seismicHeading}`);
+    out.push(`　　${seismicBody}`);
     out.push('　(3) 風圧力は、建築基準法施行令第87条および平成12年建設省告示第1454号に基づき、建設地の基準風速 Vo および地表面粗度区分から速度圧 q および各部風圧力を算定する。');
     out.push('');
 
+    let nextSecNo = 3;
+    if (isGroundDetail) {
+      out.push(`${nextSecNo}. 地盤調査および軟弱地盤の判定と対応`);
+      if (s.soilSurvey === 'surface_wave') {
+        out.push('　(1) 事前調査および地盤調査方法');
+        out.push('　　地形図・土地条件図・地盤図等による地形・地層概況の把握および現地踏査を行った上で、敷地において表面波探査法（地盤調査機によるレイリー波速度測定：平成13年国土交通省告示第1113号第一第六号に該当する物理探査）を実施し、地盤の支持力特性および成層状態を確認している。');
+        out.push('　(2) 地盤の許容応力度 qa の算定');
+        out.push('　　表面波探査法による探査結果（レイリー波速度 Vr および地盤密度等から求められるせん断剛性・支持力算定式）に基づき、平成13年国土交通省告示第1113号第二の規定（および技術評価を取得した支持力算定手法）により地盤の長期許容応力度（および短期許容応力度）を算定し、設計に適用する。');
+        out.push('　(3) 軟弱地盤の判定と対応');
+        if (softStatus === 'improve') {
+          out.push(`　　表面波探査法による測定結果より、基礎底面下5m以内にレイリー波速度の低い軟弱層が確認されたため軟弱地盤と判定し、地盤改良工事（${improveTool}）を実施して所要の支持力を確保し、建物に有害な損傷・変形・不同沈下が生じないことを別途地盤補強検討書にて確認する。`);
+        } else if (softStatus === 'consolidation') {
+          out.push(`　　表面波探査法による測定結果より、基礎底面下5m以内にレイリー波速度の低い軟弱層が確認されたため、圧密沈下量および即時沈下量の検討を行い、建物に有害な損傷・変形・不同沈下が生じないことを確認した上で直接基礎（${foundShortName}）を採用する。`);
+        } else {
+          out.push(`　　表面波探査法による測定結果より、基礎底面下5m以内に著しくレイリー波速度の低い軟弱層（自沈層に相当する低速度層）は認められず、支持力および沈下に関して問題がないことを確認したため、直接基礎（${foundShortName}）を採用する。`);
+        }
+      } else if (s.soilSurvey === 'boring') {
+        out.push('　(1) 事前調査および地盤調査方法');
+        out.push('　　地形図・土地条件図・地盤図等による地形・地層概況の把握および現地踏査を行った上で、敷地において標準貫入試験（ボーリング調査：平成13年国土交通省告示第1113号第一第一号・第二号）を実施している。');
+        out.push('　(2) 地盤の許容応力度 qa の算定');
+        out.push('　　標準貫入試験結果に基づき、平成13年国土交通省告示第1113号第二の表の（一）項に規定する算定式により地盤の長期許容応力度 qa を算定し、設計に適用する。');
+        out.push('　(3) 軟弱地盤の判定と対応');
+        if (softStatus === 'improve') {
+          out.push(`　　標準貫入試験結果より軟弱層が確認されたため軟弱地盤と判定し、地盤改良工事（${improveTool}）を実施して所要の支持力を確保し、建物に有害な損傷・変形・不同沈下が生じないことを別途地盤補強検討書にて確認する。`);
+        } else if (softStatus === 'consolidation') {
+          out.push(`　　標準貫入試験結果より軟弱層が確認されたため、圧密沈下等の検討を行い、建物に有害な損傷・変形・不同沈下が生じないことを確認した上で直接基礎（${foundShortName}）を採用する。`);
+        } else {
+          out.push(`　　標準貫入試験結果より、基礎底面下に著しい軟弱層は認められず、支持力および沈下に関して問題がないことを確認したため、直接基礎（${foundShortName}）を採用する。`);
+        }
+      } else {
+        const swsLabel = surveyMap[s.soilSurvey] || surveyMap.sws;
+        out.push('　(1) 事前調査および地盤調査方法');
+        out.push(`　　地形図・土地条件図・地盤図等による地形・地層概況の把握、および現地踏査（敷地の造成形態、周辺の道路・崖・擁壁・河川や周辺家屋の不具合状況等の把握）を行った上で、敷地において${swsLabel}を実施している（グレー本 2.6.1(1)および(2)）。`);
+        out.push('　(2) 地盤の許容応力度 qa の算定');
+        out.push(`　　${swsLabel}の結果に基づき、平成13年国土交通省告示第1113号第一第三号および第二の表の（三）項に規定する算定式により地盤の長期許容応力度 qa を算定し、設計に適用する（グレー本 2.6.1(3)）。`);
+        out.push('　(3) 軟弱地盤の判定と対応');
+        if (softStatus === 'improve') {
+          out.push(`　　SWS試験において、基礎底面から2m以内に1kN以下で自沈する層（または2m〜5m以内に500N以下で自沈する層）が確認されたため軟弱地盤と判定し、地盤改良工事（${improveTool}）を実施して所要の支持力を確保し、建物に有害な損傷・変形・不同沈下が生じないことを別途地盤補強検討書にて確認する（グレー本 2.6.1(4)）。`);
+        } else if (softStatus === 'consolidation') {
+          out.push(`　　SWS試験において、基礎底面から2m以内に1kN以下で自沈する層、あるいは2m〜5m以内に500N以下で自沈する層が確認されたため、圧密沈下等の検討を行い、建物に有害な損傷・変形・不同沈下が生じないことを確認した上で直接基礎（${foundShortName}）を採用する（グレー本 2.6.1(4)）。`);
+        } else {
+          out.push(`　　SWS試験において、基礎底面から2m以内に1kN以下で自沈する層が無く、かつ2m〜5m以内に500N以下で自沈する層が無いため、軟弱地盤に該当しないことを判定し、直接基礎（${foundShortName}）を採用する（グレー本 2.6.1(4)）。`);
+        }
+      }
+      out.push('');
+      nextSecNo++;
+    }
+
+    const foundMemberClause = isStripFound
+      ? '布基礎フーチング（底盤）および基礎立ち上がり（基礎梁）に生じる長期・短期の曲げモーメント・せん断力に対する断面・配筋検定を行う。'
+      : 'スラブ（べた基礎）および基礎梁に生じる長期・短期の曲げモーメント・せん断力に対する断面・配筋検定を行う。';
+
     if (isDetailed) {
-      out.push('3. 各部構造計算および部材検定の具体的方法');
+      out.push(`${nextSecNo}. 各部構造計算および部材検定の具体的方法`);
       out.push('　(1) 鉛直構面および水平構面の検定');
       out.push(`　　・鉛直構面は、各階・各方向（X・Y、正負加力）の地震力および風圧力に対し、剛性比例配分およびねじれ補正係数（Ce、Cw）を考慮した負担水平力が各通りの許容せん断耐力以下であることを確認する（検定比 1.0以下）。また、${driftStr}、${eccStr}${rigStr}であることを確認する。`);
       if (!isHiraya) {
@@ -570,43 +690,55 @@
       out.push('　　・垂木・母屋・棟木・根太等の二次部材について、長期・短期積雪時および軒先垂木の短期風圧時（吹き上げ・接合部引抜き）の検定を行う。');
       out.push('　(4) 接合部および基礎・地盤の設計');
       out.push(`　　・${pulloutStr}`);
-      out.push('　　・基礎の検討は、長期接地圧に対する地盤の許容応力度検定、必要に応じた転倒モーメントによる短期接地圧検定、ならびにスラブ（べた基礎）および基礎梁に生じる長期・短期の曲げモーメント・せん断力に対する断面・配筋検定を行う。');
+      out.push(`　　・基礎の検討は、長期接地圧に対する地盤の許容応力度検定、必要に応じた転倒モーメントによる短期接地圧検定、ならびに${foundMemberClause}`);
       if (s.omitSillBending) {
         out.push(`　　・土台の曲げおよびアンカーボルトの引張耐力については、${graybookTitle}に規定される省略適用条件をすべて満たすことを確認した上で詳細計算を省略し、アンカーボルトのせん断耐力検定を行う。`);
       } else {
         out.push('　　・アンカーボルトのせん断耐力・引張耐力および土台の曲げ耐力について所要の検定を行う。');
       }
+      if (isMixedRc) {
+        out.push('　(5) 1階RC造部分および混構造接合部の設計');
+        out.push('　　・1階RC造部分（柱・梁・耐力壁・スラブ）は「鉄筋コンクリート構造計算規準・同解説」に基づき長期・短期の曲げ・せん断・付着割裂検定を行い、上部木造との接合部（アンカーボルト定着・引抜き）は短期応力を安全に伝達できる仕様とする。');
+      }
     } else {
       // 標準版（簡潔版）
-      out.push('3. 部材および基礎の断面検定');
+      out.push(`${nextSecNo}. 部材および基礎の断面検定`);
       out.push(`　(1) 鉛直構面は剛性比例配分およびねじれ補正係数を考慮して地震力・風圧力に対する許容せん断耐力検定を行い、${driftStr}、${eccStr}${rigStr}を確認する。`);
       out.push('　(2) 水平構面は地震時・風圧時のせん断耐力検定および外周部横架材接合部の引張耐力検定を行う。');
       out.push('　(3) 柱は座屈・外周面外風圧曲げ・めり込み検定を行い、横架材・二次部材は単純梁モデルによる曲げ・せん断・たわみ検定を行う。');
       out.push(`　(4) ${pulloutStr}`);
-      out.push('　(5) 基礎は地盤の許容応力度検定、スラブおよび基礎梁の長期・短期の曲げ・せん断検定を行う。');
+      out.push(`　(5) 基礎は地盤の許容応力度検定、${foundMemberClause}`);
       if (s.omitSillBending) {
         out.push('　(6) 土台の曲げおよびアンカーボルトの引張検討はグレー本に定める省略条件を満足することを確認し省略する（アンカーボルトせん断検定は実施）。');
       }
+      if (isMixedRc) {
+        out.push('　(7) 1階RC造部分はRC規準に基づき許容応力度検定を行い、上部木造との接合部は短期応力を安全に伝達する。');
+      }
     }
+    nextSecNo++;
     out.push('');
 
     if (besshiList.length > 0) {
-      out.push('4. 別紙計算書（個別検討）による検定項目');
+      out.push(`${nextSecNo}. 別紙計算書（個別検討）による検定項目`);
       besshiList.forEach((item, idx) => {
         out.push(`　(${idx + 1}) ${item}`);
       });
       out.push('');
     }
 
-    out.push('【準拠法令・基準および参考文献】');
+    out.push('【準拠法令・基準および参考文献（設計基準・技術解説書）】');
     out.push('1. 建築基準法（法第20条）・同法施行令（第3章 第1節〜第3節、第8節：令第82条各号・令第82条の4・令第82条の6ほか）および関係告示（令和7年4月施行 改正版）');
     out.push(`2. ${graybookTitle}`);
     out.push('3. 「2025年版 建築物の構造関係技術基準解説書」（国土交通省住宅局建築指導課 ほか監修）');
     out.push('4. 「木質構造設計規準・同解説」（一般社団法人 日本建築学会）');
     out.push('5. 「鉄筋コンクリート構造計算規準・同解説」（一般社団法人 日本建築学会）');
     out.push('6. 「小規模建築物基礎設計指針」（一般社団法人 日本建築学会）');
+    let refNo = 7;
+    if (isGrade2Or3) {
+      out.push(`${refNo++}. 「日本住宅性能表示基準・評価方法基準技術解説（新築住宅）」（国土交通省住宅局住宅生産課 ほか監修）`);
+    }
     if (s.jointMethod === 'tecone') {
-      out.push('7. 「Tec-One P3 工法 技術資料／設計マニュアル・許容耐力表」（株式会社タツミ）および第三者性能評価書');
+      out.push(`${refNo++}. 「Tec-One P3 工法 技術資料／設計マニュアル・許容耐力表」（株式会社タツミ）および第三者性能評価書`);
     }
     out.push('');
     out.push('【構造計算ルート】');

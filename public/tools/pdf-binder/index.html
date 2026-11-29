@@ -841,10 +841,10 @@
 
           <!-- Q5. 基礎・地盤・高基礎/深基礎 -->
           <div class="card policy-q-card mt-12">
-            <div class="card-head"><h3>Q5. 基礎構造・地盤・高基礎／深基礎</h3></div>
+            <div class="card-head"><h3>Q5. 基礎構造・地盤調査・軟弱地盤対応・高基礎／深基礎</h3></div>
             <div class="form-grid">
               <div class="form-group">
-                <label for="polFoundationType">基礎形式</label>
+                <label for="polFoundationType">基礎形式（選択した基礎のみ出力）</label>
                 <select id="polFoundationType">
                   <option value="mat" selected>鉄筋コンクリート造 べた基礎</option>
                   <option value="strip">鉄筋コンクリート造 布基礎</option>
@@ -854,16 +854,49 @@
                 <label for="polBearingCap">設計地耐力（長期 kN/㎡）</label>
                 <input type="text" id="polBearingCap" value="30.0">
               </div>
+
               <div class="form-group">
+                <label for="polSoilSurveyStatus">地盤調査の実施状況</label>
+                <select id="polSoilSurveyStatus">
+                  <option value="done" selected>実施済み（地盤調査報告書あり）</option>
+                  <option value="unexecuted">未実施（着工までに調査・提出）</option>
+                </select>
+              </div>
+              <div class="form-group" id="polGroundDetailModeWrap">
+                <label for="polGroundDetailMode">地盤記載の出力形式</label>
+                <select id="polGroundDetailMode">
+                  <option value="simple" selected>簡易版（標準記載）</option>
+                  <option value="detail">詳細版（調査方法・軟弱地盤判定と対応を明記）</option>
+                </select>
+              </div>
+
+              <div class="form-group hidden" id="polUnexecutedSoilWrap">
+                <label for="polUnexecutedSoilKind">暫定地盤種別（令第93条ただし書き）</label>
+                <select id="polUnexecutedSoilKind">
+                  <option value="sandy" selected>砂質地盤（50 kN/㎡）</option>
+                  <option value="clay">粘性土地盤（20 kN/㎡）</option>
+                </select>
+              </div>
+
+              <div class="form-group" id="polSoilSurveyWrap">
                 <label for="polSoilSurvey">地盤調査方法</label>
                 <select id="polSoilSurvey">
                   <option value="sws" selected>スクリューウエイト貫入試験（SWS試験）</option>
                   <option value="sws_sds">SWS試験 ＋ SDS試験</option>
                   <option value="boring">標準貫入試験（ボーリング調査）</option>
+                  <option value="surface_wave">表面波探査法（レイリー波速度測定）</option>
                 </select>
               </div>
-              <div class="form-group">
-                <label for="polGroundImprove">地盤補強（改良）の有無</label>
+              <div class="form-group" id="polSoftGroundWrap">
+                <label for="polSoftGroundStatus">軟弱地盤の判定と対応</label>
+                <select id="polSoftGroundStatus">
+                  <option value="none" selected>軟弱地盤に該当しない（直接基礎）</option>
+                  <option value="consolidation">軟弱層あり・圧密沈下等検討の上で直接基礎</option>
+                  <option value="improve">軟弱地盤と判定・地盤改良／杭補強を実施</option>
+                </select>
+              </div>
+              <div class="form-group" id="polGroundImproveWrap">
+                <label for="polGroundImprove">地盤補強（改良）工法</label>
                 <select id="polGroundImprove">
                   <option value="none" selected>なし（直接基礎）</option>
                   <option value="column">湿式柱状改良工法</option>
@@ -2498,7 +2531,7 @@
   <script src="seko/ModalController.js?v=4.2"></script>
   <script src="seko/seko-main.js?v=4.3"></script>
   <script src="app.js?v=1.4.0"></script>
-  <script src="policy-generator.js?v=1.2.0"></script>
+  <script src="policy-generator.js?v=1.3.0"></script>
 </body>
 
 </html>
