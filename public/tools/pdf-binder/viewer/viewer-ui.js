@@ -726,6 +726,13 @@ window.DualViewerUI = (function () {
     bindEvents();
     store().selectItem('p5', pdfMgr().pdfs);
     renderAll();
+
+    pdfMgr().restoreFromDb().then((restoredKeys) => {
+      if (!restoredKeys || !restoredKeys.length) return;
+      store().selectItem(store().state.selectedItemId, pdfMgr().pdfs, store().state.leftManualBookPage);
+      renderPdfModalGrid();
+      renderAll();
+    });
   }
 
   function onShow() {
