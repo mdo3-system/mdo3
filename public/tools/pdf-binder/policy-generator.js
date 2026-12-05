@@ -31,6 +31,7 @@
       policy: $('modePaneDesignPolicy'),
       safety: $('modePaneSafetyCert'),
       seko: $('modePaneSeko'),
+      viewer: $('modePaneDualViewer'),
     };
     if (!modeTabs.length) return;
 
@@ -45,6 +46,8 @@
           renderPolicyText();
         } else if (mode === 'safety' && window.SafetyCertTool) {
           window.SafetyCertTool.updatePreview();
+        } else if (mode === 'viewer' && window.DualViewerUI) {
+          window.DualViewerUI.onShow();
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });

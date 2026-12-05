@@ -16,6 +16,7 @@
     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
   <link rel="stylesheet" href="style.css?v=1.4.0">
   <link rel="stylesheet" href="seko/seko.css?v=1.0.0">
+  <link rel="stylesheet" href="viewer/viewer.css?v=1.0.0">
 
   <!-- PDF.js (解析・プレビュー) & pdf-lib + fontkit (軽量結合・差替・生成) -->
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
@@ -85,6 +86,10 @@
     <button type="button" class="mode-switch-btn" data-mode="seko">
       <span class="material-symbols-outlined">assignment_turned_in</span>
       <span>東京都 施工結果報告書</span>
+    </button>
+    <button type="button" class="mode-switch-btn" data-mode="viewer">
+      <span class="material-symbols-outlined">menu_book</span>
+      <span>説明書⇄グレー本 対比</span>
     </button>
   </div>
 
@@ -2548,6 +2553,182 @@
     
   </div><!-- /#modePaneSeko -->
 
+  <!-- ================= MODE 5: 木造構造計算説明書 ⇄ グレー本 デュアルビューア ================= -->
+  <div id="modePaneDualViewer" class="hidden">
+    <div class="dv-shell">
+      <!-- サブツールバー -->
+      <div class="dv-toolbar">
+        <div class="dv-toolbar-left">
+          <button type="button" id="dvToggleSidebarBtn" class="btn btn-secondary btn-sm" title="目次サイドバーを開閉">
+            <span class="material-symbols-outlined">menu</span>
+            <span>目次</span>
+          </button>
+          <div>
+            <div class="dv-title">木造構造計算説明書 ⇄ グレー本 デュアルビューア</div>
+            <div class="dv-subtitle">ARCHITREND ZERO 第23版(2025/10) × グレー本2017①〜⑤・正誤表・2025質疑</div>
+          </div>
+        </div>
+
+        <div class="dv-seg">
+          <button type="button" data-layout="dual" class="dv-seg-btn dv-layout-btn active">2画面並列</button>
+          <button type="button" data-layout="triple" class="dv-seg-btn dv-layout-btn">3画面同時</button>
+          <button type="button" data-layout="text" class="dv-seg-btn dv-layout-btn">テキスト詳細</button>
+        </div>
+
+        <div class="dv-toolbar-right">
+          <div class="dv-jump-box">
+            <span>P.</span>
+            <input id="dvPageJumpInput" type="number" min="2" max="120" placeholder="頁">
+            <button type="button" id="dvPageJumpBtn" class="btn btn-secondary btn-sm">移動</button>
+          </div>
+          <button type="button" id="dvOpenMatrixBtn" class="btn btn-secondary btn-sm">
+            <span class="material-symbols-outlined">table_chart</span>
+            <span>マトリクス/CSV</span>
+          </button>
+          <button type="button" id="dvOpenPdfModalBtn" class="btn btn-primary btn-sm">
+            <span class="material-symbols-outlined">picture_as_pdf</span>
+            <span>PDF読込</span>
+            <span id="dvPdfCountBadge" class="dv-badge dv-badge-muted">0/8</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- メインワークスペース -->
+      <div class="dv-workspace">
+        <aside id="dvSidebar" class="dv-sidebar">
+          <div class="dv-sidebar-head">
+            <div class="dv-seg dv-nav-switch">
+              <button type="button" id="dvNavForward" class="dv-seg-btn active">説明書 → グレー本</button>
+              <button type="button" id="dvNavReverse" class="dv-seg-btn">グレー本 → 説明書</button>
+            </div>
+            <div class="dv-search-wrap">
+              <input id="dvGlobalSearch" type="text" placeholder="検索: P.50 / 2.4.3 / 1460号 / 偏心率...">
+              <button type="button" id="dvClearSearchBtn" class="dv-search-clear hidden">✕</button>
+            </div>
+            <div id="dvFilterChips" class="dv-chips">
+              <button type="button" data-filter="all" class="dv-filter-chip active">全件</button>
+              <button type="button" data-filter="bookmark" class="dv-filter-chip">★</button>
+              <button type="button" data-filter="errata" class="dv-filter-chip">正誤表</button>
+              <button type="button" data-filter="qa2025" class="dv-filter-chip">2025質疑</button>
+              <button type="button" data-filter="2025new" class="dv-filter-chip">2025新</button>
+              <button type="button" data-filter="nuno" class="dv-filter-chip">布基礎</button>
+              <button type="button" data-filter="beta" class="dv-filter-chip">べた基礎</button>
+              <button type="button" data-filter="hybrid" class="dv-filter-chip">混構造</button>
+            </div>
+          </div>
+          <div id="dvSidebarList" class="dv-sidebar-list"></div>
+        </aside>
+
+        <div class="dv-main">
+          <!-- 3画面モード：解説メモ列 -->
+          <section id="dvTripleNotesPane" class="dv-triple-pane hidden">
+            <div class="dv-pane-head">
+              <span class="dv-box-val">項目比較・正誤表・実務メモ</span>
+              <button type="button" id="dvTripleBmBtn" class="btn btn-ghost btn-sm" data-dv-action="toggle-bm">☆</button>
+            </div>
+            <div id="dvTripleNotesContent" class="dv-triple-body"></div>
+          </section>
+
+          <!-- 2画面並列コンテナ -->
+          <div id="dvDualContainer" class="dv-dual-container">
+            <section id="dvLeftPane" class="dv-pane">
+              <div class="dv-pane-head">
+                <div class="dv-pane-head-title">
+                  <span class="dv-badge dv-badge-blue">説明書</span>
+                  <span id="dvLeftPaneHeading" class="dv-truncate">P.5 1-1. 建物概要等</span>
+                </div>
+                <div class="dv-seg">
+                  <button type="button" id="dvLeftTabPdf" class="dv-seg-btn">実PDFページ</button>
+                  <button type="button" id="dvLeftTabText" class="dv-seg-btn active">要点・設定解説</button>
+                </div>
+              </div>
+              <div id="dvLeftSubPagesBar" class="dv-subbar hidden"></div>
+              <div id="dvLeftPdfToolbar" class="dv-pdf-toolbar hidden"></div>
+              <div id="dvLeftPaneBody" class="dv-pane-body"></div>
+            </section>
+
+            <div id="dvPaneSplitter" class="dv-splitter" title="ドラッグして左右の幅を調整"></div>
+
+            <section id="dvRightPane" class="dv-pane">
+              <div class="dv-pane-head">
+                <div class="dv-pane-head-title">
+                  <span id="dvRightDocBadge" class="dv-badge dv-badge-emerald">グレー本</span>
+                  <span id="dvRightPaneHeading" class="dv-truncate">該当解説ページ</span>
+                </div>
+                <div class="dv-seg">
+                  <button type="button" id="dvRightTabPdf" class="dv-seg-btn">実PDFページ</button>
+                  <button type="button" id="dvRightTabText" class="dv-seg-btn active">要点・計算式解説</button>
+                </div>
+              </div>
+              <div id="dvRightRefPills" class="dv-ref-pills"></div>
+              <div id="dvRightPdfToolbar" class="dv-pdf-toolbar hidden"></div>
+              <div id="dvRightPaneBody" class="dv-pane-body"></div>
+            </section>
+          </div>
+
+          <!-- テキスト詳細モード -->
+          <div id="dvTextDetailView" class="dv-detail-view hidden">
+            <div id="dvTextDetailContent"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PDF一括読込モーダル -->
+    <div id="dvPdfModal" class="dv-modal-backdrop hidden">
+      <div class="dv-modal-card">
+        <div class="dv-modal-head">
+          <div>
+            <h3>PDF一括読込 ＆ ページオフセット設定（ローカル完結・外部送信なし）</h3>
+            <div class="dv-subtitle">8つのPDFをまとめてドロップすると自動判別し、左右2画面で実ページ表示できます。</div>
+          </div>
+          <button type="button" id="dvClosePdfModalBtn" class="btn btn-ghost btn-sm">✕</button>
+        </div>
+        <div class="dv-modal-body">
+          <div id="dvModalDropZone" class="dv-modal-drop">
+            <input id="dvModalFileInput" type="file" accept="application/pdf" multiple class="hidden">
+            <div><strong>ここにPDFファイルをまとめてドラッグ＆ドロップ、またはクリックして複数選択</strong></div>
+            <div class="dv-subtitle dv-mt-6">自動判別：説明書(20251015) / グレー本2017-1〜5 / 質疑回答書 / 正誤表</div>
+          </div>
+          <div id="dvPdfModalGrid" class="dv-modal-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 全頁対応マトリクスモーダル -->
+    <div id="dvMatrixModal" class="dv-modal-backdrop hidden">
+      <div class="dv-modal-card dv-modal-wide">
+        <div class="dv-modal-head">
+          <div>
+            <h3>全頁対応マトリクス（説明書 P.2〜P.120 ⇄ グレー本①〜⑤・正誤表・2025質疑）</h3>
+            <div class="dv-subtitle">行をクリックすると2画面ビューアで該当ページを開きます。</div>
+          </div>
+          <div class="dv-tb-group">
+            <button type="button" id="dvExportCsvBtn" class="btn btn-success btn-sm">CSVダウンロード（Excel対応）</button>
+            <button type="button" id="dvCloseMatrixModalBtn" class="btn btn-ghost btn-sm">✕</button>
+          </div>
+        </div>
+        <div class="dv-table-scroll">
+          <table class="dv-matrix-table">
+            <thead>
+              <tr>
+                <th>説明書頁</th>
+                <th>章・計算項目</th>
+                <th>グレー本 本編 / 詳細</th>
+                <th>関連法規・告示</th>
+                <th>計算例1・2</th>
+                <th>正誤表 / 2025質疑</th>
+              </tr>
+            </thead>
+            <tbody id="dvMatrixTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="dvToast" class="dv-toast hidden"></div>
+  </div><!-- /#modePaneDualViewer -->
+
   <script src="cover-renderer.js?v=1.1.2"></script>
   <script src="pdf-engine.js?v=1.3.6"></script>
   <script src="kakunin-parser.js?v=1.2.0"></script>
@@ -2559,7 +2740,11 @@
   <script src="seko/ModalController.js?v=4.2"></script>
   <script src="seko/seko-main.js?v=4.3"></script>
   <script src="app.js?v=1.4.0"></script>
-  <script src="policy-generator.js?v=1.4.0"></script>
+  <script src="policy-generator.js?v=1.4.1"></script>
+  <script src="viewer/viewer-data.js?v=1.0.0"></script>
+  <script src="viewer/viewer-store.js?v=1.0.0"></script>
+  <script src="viewer/viewer-pdf.js?v=1.0.0"></script>
+  <script src="viewer/viewer-ui.js?v=1.0.0"></script>
 </body>
 
 </html>
