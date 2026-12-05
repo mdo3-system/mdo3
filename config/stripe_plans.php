@@ -2,57 +2,73 @@
 /**
  * config/stripe_plans.php
  * 
- * mdo3 構造計算ツール群 確定新料金プラン Stripe Price ID 設定 (2026-10-02 全面改定)
+ * mdo3 構造計算ツール群 確定新料金プラン Stripe Price ID 設定 (2026-12-05 全面改定)
+ * - 個別ツール: 月額980円
+ * - 基本⑥ツールパック: 月額1,980円 / 年額19,800円
+ * - カテゴリ別パック: 月額1,980円
+ * - 全ツール使い放題 (一般): 月額3,980円 / 年額39,800円
+ * - 全ツール使い放題 (卒業生専用): 年額29,800円 (alumni_only)
+ * - AZ斜め壁CAD: 月額19,800円 / 年額98,000円 (据え置き)
+ * - 実務マスタープログラム: 動画年額100,000円 / スポット質疑50,000円 (据え置き)
  */
 
 return array (
   'individual_monthly' => 
   array (
     'product_id' => 'prod_VJja1k2YWNc4fk',
-    'price_id' => 'price_1ULtvs7zvNn4YIGPlOtkIqn9',
-    'amount' => 490,
+    'price_id' => 'price_1UJ6727zvNn4YIGPcDJwPgcj',
+    'amount' => 980,
     'interval' => 'month',
-    'nickname' => 'ツール個別 月額490円',
+    'nickname' => 'ツール個別 月額980円',
   ),
   'core_pack_monthly' => 
   array (
     'product_id' => 'prod_VMdCpGkA8MPngh',
-    'price_id' => 'price_1ULtvt7zvNn4YIGPMp25n3eH',
-    'amount' => 980,
+    'price_id' => 'price_1UjEvT7zvNn4YIGPk3DD3ebC',
+    'amount' => 1980,
     'interval' => 'month',
-    'nickname' => '基本⑥ツールパック 月額980円',
+    'nickname' => '基本⑥ツールパック 月額1,980円',
   ),
   'core_pack_annual' => 
   array (
     'product_id' => 'prod_VMdCpGkA8MPngh',
-    'price_id' => 'price_1ULtvt7zvNn4YIGPL92CN0dy',
-    'amount' => 10000,
+    'price_id' => 'price_1UjEvT7zvNn4YIGPvSh8zVjn',
+    'amount' => 19800,
     'interval' => 'year',
-    'nickname' => '基本⑥ツールパック 年額10,000円 (実質約2ヶ月お得)',
+    'nickname' => '基本⑥ツールパック 年額19,800円 (実質約2ヶ月お得)',
   ),
   'category_monthly' => 
   array (
     'product_id' => 'prod_VJjaEKES7KM058',
-    'price_id' => 'price_1ULtvu7zvNn4YIGPzHqWQG0T',
-    'amount' => 980,
+    'price_id' => 'price_1UJ6737zvNn4YIGPmHGlOdlw',
+    'amount' => 1980,
     'interval' => 'month',
-    'nickname' => 'カテゴリ別パック 月額980円',
+    'nickname' => 'カテゴリ別パック 月額1,980円',
   ),
   'all_access_monthly' => 
   array (
     'product_id' => 'prod_VJja7rOid3RbLX',
-    'price_id' => 'price_1ULtvu7zvNn4YIGP1ET3658r',
-    'amount' => 1980,
+    'price_id' => 'price_1UJ6737zvNn4YIGPJGIAemxf',
+    'amount' => 3980,
     'interval' => 'month',
-    'nickname' => '全ツール使い放題 月額1,980円',
+    'nickname' => '全ツール使い放題 月額3,980円',
   ),
   'all_access_annual' => 
   array (
     'product_id' => 'prod_VJja7rOid3RbLX',
-    'price_id' => 'price_1ULtvv7zvNn4YIGPSozGUlfi',
-    'amount' => 19800,
+    'price_id' => 'price_1UJ6747zvNn4YIGPt6vEmmpD',
+    'amount' => 39800,
     'interval' => 'year',
-    'nickname' => '全ツール使い放題 年額19,800円 (実質2ヶ月分無料)',
+    'nickname' => '全ツール使い放題 年額39,800円 (実質2ヶ月分無料)',
+  ),
+  'alumni_all_access_annual' => 
+  array (
+    'product_id' => 'prod_VJja7rOid3RbLX',
+    'price_id' => 'price_1UjEvV7zvNn4YIGPYXQBA9H6',
+    'amount' => 29800,
+    'interval' => 'year',
+    'nickname' => '全ツール使い放題 卒業生専用年額29,800円 (審査情報DB継続権付)',
+    'alumni_only' => true,
   ),
   'az_monthly' => 
   array (

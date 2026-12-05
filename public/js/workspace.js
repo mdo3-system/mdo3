@@ -714,10 +714,10 @@
 
   function getPlanName(plan) {
     switch (plan) {
-      case 'all': return '全ツール使い放題 (月額¥1,980 / 年額¥19,800)';
-      case 'master_student': return '構造計算学習プログラム受講生 (計算書作成ツール利用可)';
-      case 'core_pack': return '基本⑥ツールパック (Z/めり込み/人通口/屋根直/屋根垂/床) [月額¥980 / 年額¥10,000]';
-      case 'single_jintsuko': return '個別ツール契約 (月額¥490)';
+      case 'all': return '全ツール使い放題 (月額¥3,980 / 年額¥39,800・卒業生年額¥29,800)';
+      case 'master_student': return '構造計算学習プログラム受講生 (計算書作成ツール・審査DB利用可)';
+      case 'core_pack': return '基本⑥ツールパック (Z/めり込み/人通口/屋根直/屋根垂/床) [月額¥1,980 / 年額¥19,800]';
+      case 'single_jintsuko': return '個別ツール契約 (月額¥980)';
       default: return 'フリー体験';
     }
   }

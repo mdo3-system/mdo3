@@ -77,15 +77,7 @@ document.addEventListener('click', (e) => {
 // (インラインonclickから即時呼出し可能なよう最上位で定義)
 // ==========================================
 window.startCheckout = function(planKey, toolId = 'all') {
-  const hasSession = document.cookie.includes('mdo3_session_token=') || document.cookie.includes('mdo3_auth_token=');
-  if (!hasSession) {
-    if (confirm('料金プランのお申込みには無料の会員アカウントが必要です。\nログイン・登録画面へ移動しますか？')) {
-      window.location.href = 'https://app.mdo3.com/login?redirect=' + encodeURIComponent(window.location.href);
-    }
-    return;
-  }
-
-  const apiUrl = `https://app.mdo3.com/api/create_checkout_session.php?plan=${encodeURIComponent(planKey)}&tool=${encodeURIComponent(toolId)}`;
+  const apiUrl = `/api/create_checkout_session.php?plan=${encodeURIComponent(planKey)}&tool=${encodeURIComponent(toolId)}`;
   document.body.style.cursor = 'wait';
 
   fetch(apiUrl, { credentials: 'include' })
@@ -94,10 +86,14 @@ window.startCheckout = function(planKey, toolId = 'all') {
       document.body.style.cursor = 'default';
       if (data.success && data.url) {
         window.location.href = data.url;
+      } else if (data.error === 'unauthorized') {
+        if (confirm('料金プランのお申込みには無料の会員アカウントでのログインが必要です。\nログイン・登録画面へ移動しますか？')) {
+          window.location.href = (data.redirect_url || 'https://app.mdo3.com/login') + '?redirect=' + encodeURIComponent(window.location.href);
+        }
       } else if (data.redirect_url) {
         window.location.href = data.redirect_url;
       } else {
-        alert('決済の開始に失敗しました: ' + (data.message || '不明なエラー'));
+        alert(data.message || '決済の開始に失敗しました。');
       }
     })
     .catch(err => {
@@ -106,6 +102,25 @@ window.startCheckout = function(planKey, toolId = 'all') {
       alert('通信エラーが発生しました。時間をおいて再度お試しください。');
     });
 };
+
+// 卒業生資格・4権限の非同期チェック（卒業生ログイン時のみ ¥29,800/年 専用ボタンを解放）
+document.addEventListener('DOMContentLoaded', () => {
+  fetch('/api/check_auth.php', { credentials: 'include' })
+    .then(r => r.ok ? r.json() : null)
+    .then(auth => {
+      if (!auth || !auth.authenticated || !auth.permissions) return;
+      window.MDO3_CURRENT_AUTH = auth;
+      if (auth.permissions.can_select_alumni_plan) {
+        document.querySelectorAll('.alumni-only-plan-action').forEach(el => {
+          el.style.display = 'block';
+        });
+        document.querySelectorAll('.alumni-login-hint').forEach(el => {
+          el.style.display = 'none';
+        });
+      }
+    })
+    .catch(() => {});
+});
 
 document.addEventListener('DOMContentLoaded', () => {
   const toolsContainer = document.getElementById('toolsContainer');
@@ -133,11 +148,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (isAz) cardExtraClass = 'tool-card-az-pro';
     if (isFreeTool) cardExtraClass = 'tool-card-free-tool';
 
-    let priceBadgeText = isFreeTool ? '🎁 完全無償' : '月額 ¥490 (税込)';
+    let priceBadgeText = isFreeTool ? '🎁 完全無償' : '月額 ¥980 (税込)';
     if (tool.priceText) {
       priceBadgeText = tool.priceText;
     } else if (isNailSet) {
-      priceBadgeText = 'セット利用: 月額 ¥980';
+      priceBadgeText = 'セット利用: 月額 ¥1,980';
     }
 
     return `
@@ -502,11 +517,11 @@ document.addEventListener('DOMContentLoaded', () => {
         ` : `
           <div>
             <span style="font-size:0.8rem; color:var(--text-muted); display:block;">ご利用料金</span>
-            <strong style="font-size:1.2rem; color:var(--accent-gold);">単体: 月額 ¥490 / 使い放題: 月額 ¥1,980</strong>
+            <strong style="font-size:1.2rem; color:var(--accent-gold);">単体: 月額 ¥980 / 使い放題: 月額 ¥3,980</strong>
           </div>
           <div style="display:flex; gap:12px;">
             <button type="button" class="btn btn-gold" onclick="startCheckout('individual_monthly', '${tool.id}')">
-              月額¥490で契約する
+              月額¥980で契約する
             </button>
             <a href="${tool.url}" target="_blank" class="btn btn-primary">
               ツールを開く <span class="material-symbols-outlined">launch</span>

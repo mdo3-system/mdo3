@@ -4,7 +4,7 @@
  * mdo3 構造計算補助ツール 全34ツールのカタログマスターデータ
  * - カテゴリ分類 (4大カテゴリ)
  * - できること (Features) / できないこと・留意点 (Limitations)
- * - 価格区分 (個別490円/月、基本⑥・カテゴリ別980円/月、全ツール1,980円/月・年額19,800円)
+ * - 価格区分 (個別980円/月、基本⑥・カテゴリ別1,980円/月・基本⑥年額19,800円、全ツール3,980円/月・年額39,800円、卒業生専用年額29,800円)
  * - 無料マニュアル & 操作説明動画 URL
  */
 
@@ -55,7 +55,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/jintsuko.html",
     videoUrl: "#video-jintsuko",
     manualUrl: "#manual-jintsuko",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法施行令 第82条 (許容応力度計算)",
       "住宅金融支援機構 木造住宅工事仕様書 (開口補強)",
@@ -82,7 +82,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/cantilever_foundation_beam.html",
     videoUrl: "#video-cantilever-beam",
     manualUrl: "#manual-cantilever-beam",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法施行令 第82条 (許容応力度計算)",
       "住宅金融支援機構 木造住宅工事仕様書 基礎構造編",
@@ -110,7 +110,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/cantilever_beam_no_column.html",
     videoUrl: "#video-cantilever-no-col",
     manualUrl: "#manual-cantilever-no-col",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法施行令 第82条 (許容応力度計算)",
       "建築物の構造関係技術基準解説書 (黄色本 / 片土圧・地耐力検討)",
@@ -138,7 +138,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/youheki_L_calculator.html",
     videoUrl: "#video-l-youheki",
     manualUrl: "#manual-l-youheki",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法施行令 第142条 (擁壁技術基準)",
       "宅地造成等規制法施行令 第7条〜第10条",
@@ -165,7 +165,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/youheki_calculator.html",
     videoUrl: "#video-youheki",
     manualUrl: "#manual-youheki",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法施行令 第142条 (擁壁技術基準)",
       "宅地造成等規制法施行令",
@@ -193,7 +193,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/dosha_saigai.html",
     videoUrl: "#video-dosha",
     manualUrl: "#manual-dosha",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "土砂災害防止法 第24条 (特別警戒区域建築物構造基準)",
       "建築基準法施行令 第80条の3",
@@ -221,7 +221,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/balanced_rebar_ratio.html",
     videoUrl: "#video-rebar-ratio",
     manualUrl: "#manual-rebar-ratio",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法施行令 第77条 (RC造部材構造規定)",
       "日本建築学会 鉄筋コンクリート構造計算規準 (AIJ-RC)"
@@ -248,7 +248,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/foundation_beam_horizontal.html",
     videoUrl: "#video-horizontal-beam",
     manualUrl: "#manual-horizontal-beam",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法施行令 第82条 (許容応力度等計算)",
       "木造住宅基礎構造設計指針 / 許容応力度設計 (グレー本)"
@@ -275,7 +275,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "/app/tools/w_wall_kisohari_gassan.html",
     videoUrl: "#video-w-wall-kisohari-gassan",
     manualUrl: "#manual-w-wall-kisohari-gassan",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法施行令 第82条 (許容応力度計算)",
       "日本建築学会 木造軸組工法住宅の許容応力度設計 (グレー本)"
@@ -304,7 +304,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "/app/tools/katadatsu_kisohari.html",
     videoUrl: "#video-katadatsu-kisohari",
     manualUrl: "#manual-katadatsu-kisohari",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基礎構造設計基準・同解説 (日本建築学会)",
       "第5章 基礎ただし書計算基準 (片土圧基礎梁の許容応力度設計)",
@@ -339,7 +339,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/zi.html",
     videoUrl: "#video-zi",
     manualUrl: "#manual-zi",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法告示 第1347号 (木材の許容応力度)",
       "日本建築防災協会 木造軸組工法住宅の許容応力度設計 (グレー本)"
@@ -365,7 +365,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/merikomi.html",
     videoUrl: "#video-merikomi",
     manualUrl: "#manual-merikomi",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法告示 第1452号 (木材の許容めり込み応力度)",
       "日本建築防災協会 木造軸組工法住宅の許容応力度設計 (グレー本)"
@@ -450,7 +450,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/hashigo.html",
     videoUrl: "#video-hashigo",
     manualUrl: "#manual-hashigo",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "平成12年建設省告示 第1458号 (強風地域・庇検討)",
       "日本建築学会 木質構造設計規準・同解説"
@@ -476,7 +476,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/rigid_frame_R.html",
     videoUrl: "#video-rigid-r",
     manualUrl: "#manual-rigid-r",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "建築基準法施行令 第82条 (片持ち梁断面算定)",
       "日本建築防災協会 木造軸組工法住宅の許容応力度設計 (グレー本)"
@@ -571,7 +571,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/shosai-tarukiyane-kihon.html",
     videoUrl: "#video-taruki-kihon",
     manualUrl: "#manual-taruki-kihon",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "平成19年国土交通省告示 第1541号 (水平構面基本仕様)",
       "住宅金融支援機構 木造住宅工事仕様書"
@@ -596,7 +596,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/shosai-yanejikabari-kihon.html",
     videoUrl: "#video-yanejika-kihon",
     manualUrl: "#manual-yanejika-kihon",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "平成19年国土交通省告示 第1541号 (面材直張り屋根基本仕様)",
       "住宅金融支援機構 木造住宅工事仕様書"
@@ -620,7 +620,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/shosai-yuka-kihon.html",
     videoUrl: "#video-yuka-kihon",
     manualUrl: "#manual-yuka-kihon",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "平成19年国土交通省告示 第1541号 (面材張り床基本仕様)",
       "住宅金融支援機構 木造住宅工事仕様書"
@@ -644,7 +644,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/neta.html",
     videoUrl: "#video-neta",
     manualUrl: "#manual-neta",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "平成19年国土交通省告示 第1541号 (根太工法水平構面)",
       "住宅金融支援機構 木造住宅工事仕様書"
@@ -672,7 +672,7 @@ const MDO3_TOOLS_CATALOG = [
     nailSetUrl: "https://app.mdo3.com/tools/kugihairetsushoteisu.html",
     videoUrl: "#video-taruki-yane",
     manualUrl: "#manual-taruki-yane",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "日本建築防災協会 木造軸組工法住宅の許容応力度設計 (グレー本 / 水平構面詳細算定)",
       "平成19年国土交通省告示 第1541号"
@@ -702,7 +702,7 @@ const MDO3_TOOLS_CATALOG = [
     nailSetUrl: "https://app.mdo3.com/tools/kugihairetsushoteisu.html",
     videoUrl: "#video-yanejika",
     manualUrl: "#manual-yanejika",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "日本建築防災協会 木造軸組工法住宅の許容応力度設計 (グレー本 / 水平構面編)",
       "平成19年国土交通省告示 第1541号"
@@ -730,7 +730,7 @@ const MDO3_TOOLS_CATALOG = [
     nailSetUrl: "https://app.mdo3.com/tools/kugihairetsushoteisu.html",
     videoUrl: "#video-yuka-opt",
     manualUrl: "#manual-yuka-opt",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "日本建築防災協会 木造軸組工法住宅の許容応力度設計 (グレー本 / 高倍率床算定)",
       "平成19年国土交通省告示 第1541号"
@@ -758,7 +758,7 @@ const MDO3_TOOLS_CATALOG = [
     nailSetUrl: "https://app.mdo3.com/tools/kugihairetsushoteisu.html",
     videoUrl: "#video-shosai-okabe",
     manualUrl: "#manual-shosai-okabe",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "日本建築防災協会 木造軸組工法住宅の許容応力度設計 (グレー本 / 大壁耐力壁算定)",
       "平成12年建設省告示 第1460号"
@@ -787,7 +787,7 @@ const MDO3_TOOLS_CATALOG = [
     nailSetUrl: "https://app.mdo3.com/tools/kugihairetsushoteisu.html",
     videoUrl: "#video-shosai-shinkabe",
     manualUrl: "#manual-shosai-shinkabe",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "日本建築防災協会 木造軸組工法住宅の許容応力度設計 (グレー本 / 伝統真壁仕様)",
       "平成12年建設省告示 第1100号"
@@ -815,7 +815,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/kugihairetsushoteisu.html",
     videoUrl: "#video-kugi",
     manualUrl: "#manual-kugi",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "日本建築防災協会 木造軸組工法住宅の許容応力度設計 (グレー本 / 接合部編)",
       "日本建築学会 木質構造接合部規準"
@@ -846,7 +846,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/wrc_simulator.html",
     videoUrl: "#video-wrc-sim",
     manualUrl: "#manual-wrc-sim",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "日本建築学会 壁式鉄筋コンクリート造設計規準・同解説 (AIJ-WRC)",
       "建築物の構造関係技術基準解説書 (黄色本)"
@@ -872,7 +872,7 @@ const MDO3_TOOLS_CATALOG = [
     url: "https://app.mdo3.com/tools/wrc_axial_force.html",
     videoUrl: "#video-wrc-axial",
     manualUrl: "#manual-wrc-axial",
-    pricing: { individual: 490, categoryPack: 980, allAccess: 1980 },
+    pricing: { individual: 980, categoryPack: 1980, allAccess: 3980 },
     standards: [
       "日本建築学会 壁式鉄筋コンクリート造設計規準・同解説",
       "建築基準法施行令 第82条"

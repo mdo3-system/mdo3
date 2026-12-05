@@ -189,13 +189,13 @@
   }
 
   function renderCardContent(tool, cat, idx, total) {
-    const isSpecialPlan = tool.pricing?.specialPlan || tool.id === 'az_skew_wall' || cat.id === 'cad';
-    const isFree = tool.isFree === true || tool.id === 'map_editor' || tool.id === 'annai_map' || tool.id === 'foundation_cad' || tool.id === 'roof_calc' || tool.id === 'hasira_mage' || tool.id === 'hariue';
-    let priceLabel = '月額¥490〜';
-    if (isSpecialPlan) {
-      priceLabel = '月額¥19,800 (年額¥98,000 / サポート付)';
-    } else if (isFree) {
+    const isFree = tool.isFree === true || tool.id === 'map_editor' || tool.id === 'annai_map' || tool.id === 'foundation_cad' || tool.id === 'roof_calc' || tool.id === 'hasira_mage' || tool.id === 'hariue' || tool.id === 'madori_sketch';
+    const isSpecialPlan = !isFree && (tool.pricing?.specialPlan || tool.id === 'az_skew_wall' || cat.id === 'cad');
+    let priceLabel = '月額¥980〜';
+    if (isFree) {
       priceLabel = '🎁 完全無償';
+    } else if (isSpecialPlan) {
+      priceLabel = '月額¥19,800 (年額¥98,000 / サポート付)';
     }
 
     const videoUrl = tool.videoUrl || 'https://www.youtube.com/@mdo3_official';

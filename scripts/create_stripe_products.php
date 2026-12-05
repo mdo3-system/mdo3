@@ -63,71 +63,78 @@ foreach ($existingProducts as $p) {
     }
 }
 
-// 登録定義 (2026-10-02 全面価格改定)
+// 登録定義 (2026-12-05 全面価格改定)
 $plansToCreate = [
     [
         'product_name' => 'mdo3 構造計算 ツール個別プラン',
-        'description'  => '必要な計算ツールを1件選択して利用できる個別月額プラン (490円/月)',
+        'description'  => '必要な計算ツールを1件選択して利用できる個別月額プラン (980円/月)',
         'prices' => [
             [
-                'unit_amount' => 490,
+                'unit_amount' => 980,
                 'currency'    => 'jpy',
                 'recurring'   => ['interval' => 'month'],
-                'nickname'    => 'ツール個別 月額490円',
+                'nickname'    => 'ツール個別 月額980円',
                 'key'         => 'individual_monthly'
             ]
         ]
     ],
     [
         'product_name' => 'mdo3 構造計算 基本⑥ツールパック',
-        'description'  => '木造実務の最頻出6大ツール（Z低減係数・めり込み・人通口補強・屋根直貼り・屋根垂木・合板床）が使い放題 (980円/月, 10,000円/年)',
+        'description'  => '木造実務の最頻出6大ツール（Z低減係数・めり込み・人通口補強・屋根直貼り・屋根垂木・合板床）が使い放題 (1,980円/月, 19,800円/年)',
         'prices' => [
             [
-                'unit_amount' => 980,
+                'unit_amount' => 1980,
                 'currency'    => 'jpy',
                 'recurring'   => ['interval' => 'month'],
-                'nickname'    => '基本⑥ツールパック 月額980円',
+                'nickname'    => '基本⑥ツールパック 月額1,980円',
                 'key'         => 'core_pack_monthly'
             ],
             [
-                'unit_amount' => 10000,
+                'unit_amount' => 19800,
                 'currency'    => 'jpy',
                 'recurring'   => ['interval' => 'year'],
-                'nickname'    => '基本⑥ツールパック 年額10,000円 (実質約2ヶ月お得)',
+                'nickname'    => '基本⑥ツールパック 年額19,800円 (実質約2ヶ月お得)',
                 'key'         => 'core_pack_annual'
             ]
         ]
     ],
     [
         'product_name' => 'mdo3 構造計算 カテゴリ別パック',
-        'description'  => '基礎・擁壁、木造軸組、水平構面など特定カテゴリのツールが使い放題 (980円/月)',
+        'description'  => '基礎・擁壁、木造軸組、水平構面など特定カテゴリのツールが使い放題 (1,980円/月)',
         'prices' => [
             [
-                'unit_amount' => 980,
+                'unit_amount' => 1980,
                 'currency'    => 'jpy',
                 'recurring'   => ['interval' => 'month'],
-                'nickname'    => 'カテゴリ別パック 月額980円',
+                'nickname'    => 'カテゴリ別パック 月額1,980円',
                 'key'         => 'category_monthly'
             ]
         ]
     ],
     [
         'product_name' => 'mdo3 構造計算 全ツール使い放題 (VIP)',
-        'description'  => '全29の専門構造計算ツール＋今後追加される新ツールが完全使い放題のプロフェッショナルプラン',
+        'description'  => '全専門構造計算ツール＋今後追加される新ツールが完全使い放題のプロフェッショナルプラン (一般3,980円/月・39,800円/年、卒業生専用29,800円/年)',
         'prices' => [
             [
-                'unit_amount' => 1980,
+                'unit_amount' => 3980,
                 'currency'    => 'jpy',
                 'recurring'   => ['interval' => 'month'],
-                'nickname'    => '全ツール使い放題 月額1,980円',
+                'nickname'    => '全ツール使い放題 月額3,980円',
                 'key'         => 'all_access_monthly'
             ],
             [
-                'unit_amount' => 19800,
+                'unit_amount' => 39800,
                 'currency'    => 'jpy',
                 'recurring'   => ['interval' => 'year'],
-                'nickname'    => '全ツール使い放題 年額19,800円 (実質2ヶ月分無料)',
+                'nickname'    => '全ツール使い放題 年額39,800円 (実質2ヶ月分無料)',
                 'key'         => 'all_access_annual'
+            ],
+            [
+                'unit_amount' => 29800,
+                'currency'    => 'jpy',
+                'recurring'   => ['interval' => 'year'],
+                'nickname'    => '全ツール使い放題 卒業生専用年額29,800円 (審査情報DB継続権付)',
+                'key'         => 'alumni_all_access_annual'
             ]
         ]
     ]
